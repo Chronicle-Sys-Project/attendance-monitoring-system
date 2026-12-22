@@ -65,6 +65,8 @@ function actionButton(label, onClick) {
 }
 
 // ============ 3. LOGIN ============
+const REQUIRE_LOGIN = false; // set to true to bring the login back
+
 function showLogin() {
   stopCamera();
   currentUser = null;
@@ -88,6 +90,10 @@ $('#loginForm').onsubmit = async (event) => {
   if (db.users.length === 0) await addUser(username.trim(), password, 'admin');
   const user = db.users.find(u => u.username === username.trim());
   if (!user || user.hash !== await hash(password, user.salt)) return toast('Wrong username or password');
+  enter(user);
+};
+
+function enter(user) {
   currentUser = user;
   $('#login').hidden = true;
   $('#app').hidden = false;
@@ -95,7 +101,7 @@ $('#loginForm').onsubmit = async (event) => {
   $('#whoami').textContent = `${user.username} (${user.role})`;
   $('#dateFilter').value = dateKey();
   showPage('dashboard');
-};
+}
 
 $('#logout').onclick = showLogin;
 
@@ -310,4 +316,8 @@ $('#userForm').onsubmit = async (event) => {
 };
 
 // ============ START ============
-showLogin();
+if (REQUIRE_LOGIN) showLogin();
+else {
+  $('#logout').style.display = 'none';
+  enter({ key: 'guest', username: 'Guest', role: 'admin' });
+}
