@@ -21,15 +21,15 @@
 
   <div id="app" class="app" hidden>
     <nav class="sidebar">
-      <strong class="brand">Attendance</strong>
-      <button data-page="dashboard">Dashboard</button>
-      <button data-page="scan" class="admin-only">Scan</button>
-      <button data-page="attendance">Attendance</button>
-      <button data-page="people">People</button>
-      <button data-page="users" class="admin-only">Users</button>
+      <img class="brand" src="assets/logo.png" alt="Logo" onerror="this.hidden=true">
+      <button data-page="dashboard"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6"/></svg>Dashboard</button>
+      <button data-page="scan" class="admin-only"><svg viewBox="0 0 24 24"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M4 12h16"/></svg>Scan</button>
+      <button data-page="attendance"><svg viewBox="0 0 24 24"><path d="M5 5h14v16H5zM8 3v4M16 3v4M8 14l3 3 5-6"/></svg>Attendance</button>
+      <button data-page="people"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 4-7 8-7s8 2 8 7"/></svg>People</button>
+      <button data-page="users" class="admin-only"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16M9 5v4M15 10v4M8 15v4"/></svg>Users</button>
       <div class="spacer"></div>
       <small id="whoami" class="muted"></small>
-      <button id="logout">Log out</button>
+      <button id="logout"><svg viewBox="0 0 24 24"><path d="M10 4H5v16h5M9 12h11M16 8l4 4-4 4"/></svg>Log out</button>
     </nav>
 
     <main class="content">
