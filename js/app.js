@@ -468,7 +468,7 @@ function personCard(p, mainButtons) {
   if (p.email) actions.append(iconButton('Copy email', 'M9 4h6v3H9zM9 5H6v16h12V5h-3', () =>
     navigator.clipboard.writeText(p.email).then(() => toast('Email copied'), () => toast('Could not copy'))));
 
-  return make('div', { className: 'pcard' },
+  const card = make('div', { className: 'pcard' },
     make('div', { className: 'pcard-banner' },
       make('span', { className: `badge${p.active ? '' : ' off'}`, textContent: p.active ? 'Active' : 'Inactive' })),
     avatar(p),
@@ -483,6 +483,8 @@ function personCard(p, mainButtons) {
       make('h4', { textContent: 'Performance' }),
       bar('Attendance', attendance),
       bar('Task completion', completion)));
+  if (mainButtons) { actions.classList.add('at-bottom'); card.append(actions); }
+  return card;
 }
 
 function renderPeopleCards() {
@@ -1003,23 +1005,22 @@ function renderTaskList() {
   const person = db.people.find(p => p.key === viewedKey);
   if (!person) return;
   $('#viewTaskTitle').textContent = `Tasks - ${person.name}`;
-  const rows = tasksOf(person.key).map(t => {
-    const text = make('div', {}, make('b', { textContent: t.title }),
-      make('small', { className: 'muted', textContent: `Deadline: ${showDate(t.date)}${t.time ? ` ${t.time}` : ''}${t.done ? ' - done' : ''}` }));
-    if (t.priority) text.append(priorityTag(t.priority));
-    if (t.description) text.append(make('small', { className: 'task-note', textContent: t.description }));
-    const row = make('li', {}, text);
-    if (isAdmin()) row.append(
-      actionButton(t.done ? 'Undo' : 'Done', () => { t.done = !t.done; save(); render(); }),
+  fillTable('#viewTaskRows', tasksOf(person.key).map(t => [
+    t.title,
+    `${showDate(t.date)}${t.time ? ` ${t.time}` : ''}`,
+    t.priority ? priorityTag(t.priority) : '—',
+    make('div', { className: 'task-note', textContent: t.description || '—' }),
+    isAdmin() ? [
+      actionButton('Edit', () => openTaskDialog(person, t)),
       actionButton('Delete', () => {
         if (!confirm(`Delete ${t.title}?`)) return;
         db.tasks = db.tasks.filter(x => x.id !== t.id);
         save();
         render();
-      }));
-    return row;
-  });
-  $('#viewTaskList').replaceChildren(...(rows.length ? rows : [make('li', { className: 'muted', textContent: 'No tasks yet' })]));
+      }),
+      actionButton(t.done ? 'Undo' : 'Done', () => { t.done = !t.done; save(); render(); }),
+    ] : [],
+  ]), 5);
 }
 
 function renderTasks() {
@@ -1029,12 +1030,20 @@ function renderTasks() {
   renderTaskList();
 }
 
-function openTaskDialog(person) {
+// With a task it edits that task; without one it assigns a new task.
+function openTaskDialog(person, task) {
   const form = $('#taskForm');
   form.reset();
   form.elements.person.value = person.key;
-  form.elements.date.value = dateKey();
-  $('#taskTitle').textContent = `Assign task - ${person.name}`;
+  form.elements.id.value = task?.id ?? '';
+  form.elements.date.value = task?.date ?? dateKey();
+  if (task) {
+    form.elements.title.value = task.title;
+    form.elements.priority.value = task.priority || 'Medium';
+    form.elements.description.value = task.description ?? '';
+  }
+  $('#taskTitle').textContent = `${task ? 'Edit' : 'Assign'} task - ${person.name}`;
+  $('#taskSave').textContent = task ? 'Save' : 'Assign';
   $('#taskDialog').showModal();
 }
 $('#closeTask').onclick = () => $('#taskDialog').close();
@@ -1042,14 +1051,17 @@ $('#closeTask').onclick = () => $('#taskDialog').close();
 $('#taskForm').onsubmit = (event) => {
   event.preventDefault();
   if (!isAdmin()) return;
-  const { person, title, date, priority, description } = Object.fromEntries(new FormData(event.target));
+  const { person, id, title, date, priority, description } = Object.fromEntries(new FormData(event.target));
   if (!title.trim()) return toast('Task is required');
   if (!description.trim()) return toast('Description is required');
-  db.tasks.push({ id: newId(), title: title.trim(), description: description.trim(), date, time: '', priority, personKey: person, done: false });
+  const fields = { title: title.trim(), description: description.trim(), date, priority };
+  const existing = db.tasks.find(t => t.id === id);
+  if (existing) Object.assign(existing, fields);
+  else db.tasks.push({ id: newId(), ...fields, time: '', personKey: person, done: false });
   save();
   render();
   $('#taskDialog').close();
-  toast('Task assigned');
+  toast(existing ? 'Task saved' : 'Task assigned');
 };
 
 // ============ START ============
