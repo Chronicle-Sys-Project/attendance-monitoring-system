@@ -1064,6 +1064,17 @@ $('#taskForm').onsubmit = (event) => {
   toast(existing ? 'Task saved' : 'Task assigned');
 };
 
+// ============ CLOSE POPUPS BY PRESSING OUTSIDE ============
+const isOutside = (dialog, e) => {
+  const box = dialog.getBoundingClientRect();
+  return e.target === dialog && (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom);
+};
+document.querySelectorAll('dialog').forEach(dialog => {
+  let pressedOutside = false;      // so dragging from inside to outside does not close it
+  dialog.addEventListener('mousedown', (e) => { pressedOutside = isOutside(dialog, e); });
+  dialog.addEventListener('click', (e) => { if (pressedOutside && isOutside(dialog, e)) dialog.close(); });
+});
+
 // ============ START ============
 if (REQUIRE_LOGIN) showLogin();
 else {
