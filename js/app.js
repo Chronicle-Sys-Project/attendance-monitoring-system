@@ -220,7 +220,7 @@ function suggestionsFor(typed) {
   const seen = new Set();
   return items.filter(item => {
     const name = item.title.toLowerCase();
-    if (!name.includes(typed.trim().toLowerCase()) || seen.has(name)) return false;
+    if (!name.startsWith(typed.trim().toLowerCase()) || seen.has(name)) return false;
     seen.add(name);                                        // show each name only once
     return true;
   }).slice(0, 6);
@@ -236,7 +236,8 @@ function pickSuggestion(item) {
 }
 
 function showSuggestions() {
-  const items = suggestionsFor(nameInput.value);
+  // Nothing typed yet means nothing to suggest.
+  const items = nameInput.value.trim() ? suggestionsFor(nameInput.value) : [];
   highlighted = -1;
   suggestList.replaceChildren(...items.map(item => {
     const option = document.createElement('button');
