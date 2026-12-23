@@ -115,3 +115,7 @@ dialog::backdrop{background:#0008}
   .app{display:block}
   body{background:#fff}
 }
+/* ===== Duty controls: same size and same row ===== */
+.controls select,.controls input,.controls .btn{height:44px}
+.controls > select,.controls > .btn{width:200px;margin:0}
+.setup-row{align-items:flex-end;gap:16px}

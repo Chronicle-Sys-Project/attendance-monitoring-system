@@ -672,7 +672,7 @@ function exportControls(activity, duties) {
     catch { toast('Export failed'); }
     button.disabled = false;
   });
-  return make('div', { className: 'row' }, format, button);
+  return make('div', { className: 'row controls' }, format, button);
 }
 
 // Venue printed at the top of the exported sheet.
@@ -713,7 +713,7 @@ function renderDuty() {
     const card = make('div', { className: 'card event-card' }, top);
     card.style.borderLeft = `6px solid ${activity.color || DEFAULT_COLORS.event}`;
     if (open) {
-      if (isAdmin()) card.append(sheetDetails(activity), addMemberRow(activity, duties));
+      if (isAdmin()) card.append(make('div', { className: 'row controls setup-row' }, sheetDetails(activity), addMemberRow(activity, duties)));
       card.append(make('div', { className: 'members' }, ...duties.map(d => memberCard(activity, d))));
     }
     return card;
