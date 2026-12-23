@@ -1,6 +1,6 @@
 // ============ 1. SAVED DATA (kept in this browser only) ============
 const KEY = 'attendance-v1';
-const empty = { users: [], people: [], records: [], activities: [], team: '', availability: {}, tasks: [] };
+const empty = { users: [], people: [], records: [], activities: [], availability: {}, tasks: [], duties: {} };
 let db = load();
 let currentUser = null;
 let activityId = '';          // the activity being recorded
@@ -134,6 +134,7 @@ function render() {
   renderPeople();
   renderReport();
   renderAvailability();
+  renderDuty();
 }
 
 // ============ 5. ACTIVITIES ============
@@ -151,6 +152,7 @@ function deleteActivity(a) {
   if (!confirm(`Delete ${a.title} (${a.date}) and its records?`)) return;
   db.activities = db.activities.filter(x => x.id !== a.id);
   db.records = db.records.filter(r => r.activityId !== a.id);
+  delete db.duties[a.id];
   if (activityId === a.id) activityId = '';
   save();
   render();
@@ -162,7 +164,6 @@ function openActivity(id, page) {
 }
 
 function renderActivities() {
-  $('#teamSelect').value = db.team;
   const newestFirst = [...db.activities].sort((a, b) => b.date.localeCompare(a.date));
   fillTable('#activityRows', newestFirst.map(a => {
     const { present, late, absent } = countsOf(a);
@@ -177,18 +178,19 @@ function renderActivities() {
     ...newestFirst.map(a => new Option(`${a.title} (${a.date})`, a.id)));
   $('#activitySelect').value = activityId;
 }
-$('#teamSelect').onchange = (event) => { db.team = event.target.value; save(); };
 
 $('#activityForm').onsubmit = (event) => {
   event.preventDefault();
   if (!isAdmin()) return;
   const data = Object.fromEntries(new FormData(event.target));
   if (!data.title.trim()) return toast('Activity name is required');
+  if (!data.late) return toast('Set the late-after time');
   const activity = { id: newId(), title: data.title.trim(), date: data.date, late: data.late };
   db.activities.push(activity);
   if (activity.date === dateKey()) activityId = activity.id;
   save();
   event.target.reset();
+  setTime(event.target.elements.late, '');
   render();
   toast('Activity added');
 };
@@ -240,34 +242,44 @@ $('#search').oninput = renderAttendance;
 // ============ 7. PEOPLE ============
 function renderPeople() {
   fillTable('#peopleRows', db.people.map(p => [
-    p.idNo, p.name, p.active ? 'Active' : 'Inactive',
+    avatar(p), p.idNo, p.name, p.active ? 'Active' : 'Inactive',
     isAdmin() ? [
-      actionButton('Edit', () => {
-        const form = $('#personForm').elements;
-        ['key', 'idNo', 'name'].forEach(f => form[f].value = p[f]);
-      }),
+      actionButton('Edit', () => openPersonDialog(p)),
       actionButton(p.active ? 'Deactivate' : 'Activate', () => { p.active = !p.active; save(); render(); }),
     ] : [],
-  ]), 4);
+  ]), 5);
 }
 
-$('#personForm').onsubmit = (event) => {
+$('#personForm').onsubmit = async (event) => {
   event.preventDefault();
   if (!isAdmin()) return;
   const data = Object.fromEntries(new FormData(event.target));
   const fields = { idNo: data.idNo.trim(), name: data.name.trim() };
   if (!fields.idNo || !fields.name) return toast('ID number and name are required');
   if (db.people.some(p => p.idNo === fields.idNo && p.key !== data.key)) return toast('That ID number is already used');
+  if (data.photo?.size) {
+    try { fields.photo = await shrinkPhoto(data.photo); }
+    catch { return toast('That file is not a readable picture'); }
+  }
   const person = db.people.find(p => p.key === data.key);
   if (person) Object.assign(person, fields);
   else db.people.push({ key: newId(), code: newId(), active: true, ...fields });
-  save();
-  event.target.reset();
-  event.target.elements.key.value = '';
+  try { save(); }
+  catch { return toast('Browser storage is full. Use fewer photos.'); }
+  $('#personDialog').close();
   render();
   toast('Saved');
 };
-$('#personForm').onreset = (event) => { event.target.elements.key.value = ''; };
+// Opens the popup. With a member it edits them; without one it adds a new member.
+function openPersonDialog(person) {
+  const form = $('#personForm');
+  form.reset();
+  ['key', 'idNo', 'name'].forEach(f => form.elements[f].value = person?.[f] ?? '');
+  $('#personTitle').textContent = person ? 'Edit member' : 'Add member';
+  $('#personDialog').showModal();
+}
+$('#addPerson').onclick = () => openPersonDialog();
+$('#closePerson').onclick = () => $('#personDialog').close();
 
 // ============ 8. REPORT ============
 // Either one activity (who was there) or all of them (totals for each member).
@@ -289,7 +301,7 @@ function reportData() {
 function reportTable() {
   const data = reportData();
   const one = data[0]?.one ?? db.activities.find(a => a.id === $('#reportSelect').value);
-  const title = [db.team, one ? `${one.title} (${one.date})` : 'All activities'].filter(Boolean).join(' - ');
+  const title = [currentUser?.team, one ? `${one.title} (${one.date})` : 'All activities'].filter(Boolean).join(' - ');
   const header = one ? ['ID', 'Name', 'Time in', 'Time out', 'Status'] : ['ID', 'Name', 'Present', 'Late', 'Absent'];
   const rows = data.map(({ person, rec, present, late, absent }) => one
     ? [person.idNo, person.name, rec?.timeIn ?? '', rec?.timeOut ?? '', statusOf(rec, one)]
@@ -474,6 +486,7 @@ function resetScheduleForm() {
   form.elements.type.disabled = false;
   form.elements.type.onchange({ target: form.elements.type });
   form.elements.date.value = pickedDay;
+  setTime(form.elements.time, '');
   form.elements.color.value = DEFAULT_COLORS.event;
   $('#scheduleSave').textContent = 'Add';
 }
@@ -487,7 +500,7 @@ function editSchedule(type, item) {
   form.type.onchange({ target: form.type });
   form.title.value = item.title;
   form.date.value = item.date;
-  form.time.value = type === 'event' ? item.late : item.time;
+  setTime(form.time, type === 'event' ? item.late : item.time);
   if (type === 'task') form.person.value = item.personKey;
   form.color.value = item.color || DEFAULT_COLORS[type];
   $('#scheduleSave').textContent = 'Save';
@@ -500,7 +513,6 @@ $('#scheduleForm').elements.type.onchange = (event) => {
   const task = event.target.value === 'task';
   const form = event.target.form.elements;
   form.person.hidden = !task;
-  form.time.required = !task;      // an event needs a time: later time-ins count as late
   if (!editingId) form.color.value = DEFAULT_COLORS[event.target.value];
 };
 
@@ -513,6 +525,7 @@ $('#scheduleForm').onsubmit = (event) => {
   const date = elements.date.value;
   const time = elements.time.value;
   if (!title) return toast('Title is required');
+  if (type === 'event' && !time) return toast('Set a time: later time-ins count as late');
   const list = type === 'event' ? db.activities : db.tasks;
   const item = list.find(x => x.id === editingId) ?? { id: newId(), done: false };
   if (!list.includes(item)) list.push(item);
@@ -528,6 +541,132 @@ $('#scheduleForm').onsubmit = (event) => {
   $('#scheduleDialog').close();
   toast(message);
 };
+
+// ============ 11. SCROLL TIME PICKER ============
+const WHEEL_ITEM = 30;        // height of one row, same as in the CSS
+const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+let timeInput = null;         // the hidden input being edited
+
+// Shows "HH:MM" (24-hour) on the button as "9:00 am".
+function setTime(input, value) {
+  input.value = value;
+  const [h, m] = value.split(':').map(Number);
+  input.nextElementSibling.textContent = value ? `${h % 12 || 12}:${pad(m)} ${h < 12 ? 'am' : 'pm'}` : 'Set time';
+}
+
+function buildWheel(selector, labels) {
+  const wheel = $(selector);
+  wheel.replaceChildren(...labels.map((label, i) => {
+    const row = Object.assign(document.createElement('div'), { textContent: label });
+    row.onclick = () => wheel.scrollTo({ top: i * WHEEL_ITEM, behavior: 'smooth' });
+    return row;
+  }));
+  // Arrow keys move one row.
+  wheel.onkeydown = (e) => {
+    const step = { ArrowUp: -1, ArrowDown: 1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    wheel.scrollBy({ top: step * WHEEL_ITEM });
+  };
+}
+buildWheel('#hourWheel', range(1, 12));
+buildWheel('#minuteWheel', range(0, 59).map(pad));
+buildWheel('#periodWheel', ['am', 'pm']);
+const wheelIndex = (selector) => Math.round($(selector).scrollTop / WHEEL_ITEM);
+
+document.querySelectorAll('[data-time]').forEach(button => button.onclick = () => {
+  timeInput = button.previousElementSibling;
+  const [h, m] = (timeInput.value || '09:00').split(':').map(Number);
+  $('#timeDialog').showModal();   // must be open before it can scroll
+  $('#hourWheel').scrollTop = ((h % 12 || 12) - 1) * WHEEL_ITEM;
+  $('#minuteWheel').scrollTop = m * WHEEL_ITEM;
+  $('#periodWheel').scrollTop = (h < 12 ? 0 : 1) * WHEEL_ITEM;
+});
+$('#timeSet').onclick = () => {
+  const hour = (wheelIndex('#hourWheel') + 1) % 12 + wheelIndex('#periodWheel') * 12;
+  setTime(timeInput, `${pad(hour)}:${pad(wheelIndex('#minuteWheel'))}`);
+  $('#timeDialog').close();
+};
+$('#timeCancel').onclick = () => $('#timeDialog').close();
+
+// ============ 12. DUTY ASSIGNMENT ============
+// db.duties looks like { activityId: [ { personKey, role } ] }
+let openDutyId = '';          // the event card that is open
+
+// Makes a small square copy of a photo so it fits in browser storage.
+async function shrinkPhoto(file) {
+  const image = await createImageBitmap(file);
+  const side = Math.min(image.width, image.height);
+  const canvas = Object.assign(document.createElement('canvas'), { width: 160, height: 160 });
+  canvas.getContext('2d').drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, 160, 160);
+  return canvas.toDataURL('image/jpeg', 0.8);
+}
+
+const make = (tag, props = {}, ...children) => {
+  const element = Object.assign(document.createElement(tag), props);
+  element.append(...children);
+  return element;
+};
+
+function avatar(person) {
+  if (person.photo) return make('img', { className: 'avatar', src: person.photo, alt: '' });
+  const initials = person.name.split(/\s+/).map(word => word[0]).slice(0, 2).join('').toUpperCase();
+  return make('span', { className: 'avatar', textContent: initials });
+}
+
+function memberCard(activity, duty) {
+  const person = db.people.find(p => p.key === duty.personKey);
+  const role = isAdmin()
+    ? make('input', { value: duty.role, placeholder: 'Role / duty', ariaLabel: `Duty of ${person.name}`,
+        onchange: (e) => { duty.role = e.target.value.trim(); save(); toast('Duty saved'); } })
+    : make('span', { textContent: duty.role || 'No duty yet' });
+  const card = make('div', { className: 'member' }, avatar(person), make('b', { textContent: person.name }),
+    make('small', { className: 'muted', textContent: `ID ${person.idNo}` }), role);
+  if (isAdmin()) card.append(actionButton('Remove', () => {
+    db.duties[activity.id] = db.duties[activity.id].filter(d => d !== duty);
+    save();
+    renderDuty();
+  }));
+  return card;
+}
+
+// The dropdown and button for adding a member to one event.
+function addMemberRow(activity, duties) {
+  const free = activeMembers().filter(p => !duties.some(d => d.personKey === p.key));
+  const select = make('select', { ariaLabel: 'Member to add' }, new Option('Choose a member', ''),
+    ...free.map(p => {
+      const answer = answerOf(activity.date, p.key);
+      return new Option(`${p.name}${answer === true ? ' (available)' : answer === false ? ' (not available)' : ''}`, p.key);
+    }));
+  const button = actionButton('Add member', () => {
+    if (!select.value) return toast(free.length ? 'Choose a member first' : 'Add members in the People tab first');
+    (db.duties[activity.id] ??= []).push({ personKey: select.value, role: '' });
+    save();
+    renderDuty();
+  });
+  return make('div', { className: 'row' }, select, button);
+}
+
+function renderDuty() {
+  const events = [...db.activities].sort((a, b) => b.date.localeCompare(a.date));
+  const cards = events.map(activity => {
+    const duties = db.duties[activity.id] ?? [];
+    const open = activity.id === openDutyId;
+    const head = make('button', { className: 'event-head', ariaExpanded: String(open),
+      onclick: () => { openDutyId = open ? '' : activity.id; renderDuty(); } },
+      make('b', { textContent: activity.title }),
+      make('span', { className: 'muted', textContent: `${new Date(`${activity.date}T00:00`).toDateString()} - ${duties.length} assigned` }));
+    const card = make('div', { className: 'card event-card' }, head);
+    card.style.borderLeft = `6px solid ${activity.color || DEFAULT_COLORS.event}`;
+    if (open) {
+      if (isAdmin()) card.append(addMemberRow(activity, duties));
+      card.append(make('div', { className: 'members' }, ...duties.map(d => memberCard(activity, d))));
+    }
+    return card;
+  });
+  $('#dutyList').replaceChildren(...(cards.length ? cards
+    : [make('p', { className: 'muted', textContent: 'No events yet. Create one in Schedule.' })]));
+}
 
 // ============ START ============
 if (REQUIRE_LOGIN) showLogin();

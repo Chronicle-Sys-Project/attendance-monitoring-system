@@ -9,7 +9,7 @@ h2{margin-bottom:4px}
 /* ===== Layout ===== */
 .app{display:grid;grid-template-columns:220px 1fr;min-height:100vh}
 .sidebar{background:linear-gradient(180deg,#ffffff,#e9edf5);border-right:1px solid var(--line);padding:24px 14px;display:flex;flex-direction:column;gap:10px}
-.sidebar button{display:flex;align-items:center;gap:16px;background:none;border:0;color:#24324f;text-align:left;padding:12px 16px;border-radius:0;cursor:pointer;font:inherit}
+.sidebar button{display:flex;align-items:center;gap:12px;background:none;border:0;color:#24324f;text-align:left;padding:12px 10px;white-space:nowrap;border-radius:0;cursor:pointer;font:inherit}
 .sidebar button:hover{background:#2433500f}
 .sidebar button.active{background:#24324f;color:#fff;font-weight:700}
 .nav-group{padding:10px 16px 0;font-size:.75rem;font-weight:700;text-transform:uppercase;color:var(--muted)}
@@ -44,6 +44,27 @@ input[type=color]::-webkit-color-swatch{border:1px solid var(--line);border-radi
 input[type=color]::-moz-color-swatch{border:1px solid var(--line);border-radius:50%}
 .day.dark{color:#fff}
 .day.picked{outline:3px solid var(--text)}
+
+/* ===== Add member popup ===== */
+#personDialog{width:min(420px,94%);text-align:left}
+#personForm{display:flex;flex-direction:column;gap:12px;margin-top:12px}
+td .avatar{width:40px;height:40px;font-size:.85rem}
+
+/* ===== Scroll time picker ===== */
+.time-btn{min-width:110px}
+.wheels{display:flex;justify-content:center;align-items:center;gap:8px;margin:16px 0;padding:0 8px;background:linear-gradient(transparent 60px,#eef1f7 60px,#eef1f7 90px,transparent 90px)}
+.wheel{height:150px;width:56px;overflow-y:auto;scroll-snap-type:y mandatory;padding:60px 0;scrollbar-width:none;-webkit-mask-image:linear-gradient(transparent,#000 40%,#000 60%,transparent);mask-image:linear-gradient(transparent,#000 40%,#000 60%,transparent)}
+.wheel::-webkit-scrollbar{display:none}
+.wheel div{height:30px;line-height:30px;scroll-snap-align:center;cursor:pointer;font-size:1.15rem}
+#timeDialog .row{justify-content:center}
+
+/* ===== Duty assignment ===== */
+#dutyList,.event-card{display:flex;flex-direction:column;gap:12px}
+.event-head{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;width:100%;background:none;border:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.members{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.member{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px;border:1px solid var(--line);text-align:center}
+.member input{width:100%}
+.avatar{width:72px;height:72px;object-fit:cover;display:grid;place-items:center;background:#24324f;color:#fff;font-weight:700;font-size:1.3rem}
 
 /* ===== Tables ===== */
 .table-wrap{overflow-x:auto}

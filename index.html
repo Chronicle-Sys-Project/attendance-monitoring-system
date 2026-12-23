@@ -28,7 +28,8 @@
       <button data-page="people"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 4-7 8-7s8 2 8 7"/></svg>People</button>
       <button data-page="report"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM9 13h7M9 17h7"/></svg>Report</button>
       <p class="nav-group">Task Assignment</p>
-      <button data-page="availability"><svg viewBox="0 0 24 24"><path d="M4 5h16v15H4zM4 10h16M9 10v10M15 10v10M8 3v4M16 3v4"/></svg>Schedule</button>
+      <button data-page="availability"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7 14h2M11 14h2M15 14h2M7 17h2M11 17h2"/></svg>Schedule</button>
+      <button data-page="duty"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-5 3-7 7-7s7 2 7 7M16 9l2 2 4-4"/></svg>Duty Assignment</button>
       <div class="spacer"></div>
       <small id="whoami" class="muted"></small>
       <button id="logout"><svg viewBox="0 0 24 24"><path d="M10 4H5v16h5M9 12h11M16 8l4 4-4 4"/></svg>Log out</button>
@@ -38,17 +39,10 @@
       <!-- ACTIVITIES -->
       <section id="activities" class="page">
         <h2>Activities</h2>
-        <label class="inline">My team
-          <select id="teamSelect">
-            <option value="">Choose...</option>
-            <option>Music team</option><option>Video team</option><option>Photo team</option>
-            <option>Livestream team</option><option>DGA team</option>
-          </select>
-        </label>
         <form id="activityForm" class="card row admin-only">
           <input name="title" placeholder="Activity name" required>
           <input name="date" type="date" aria-label="Date" required>
-          <label class="inline">Late after <input name="late" type="time" required></label>
+          <label class="inline">Late after <input name="late" type="hidden"><button type="button" class="btn time-btn" data-time="late">Set time</button></label>
           <button class="btn primary">Add activity</button>
         </form>
         <div class="card table-wrap"><table>
@@ -93,18 +87,18 @@
         </div>
       </section>
 
+      <!-- DUTY ASSIGNMENT -->
+      <section id="duty" class="page">
+        <h2>Duty Assignment</h2>
+        <div id="dutyList"></div>
+      </section>
+
       <!-- PEOPLE -->
       <section id="people" class="page">
         <h2>People</h2>
-        <form id="personForm" class="card row admin-only">
-          <input type="hidden" name="key">
-          <input name="idNo" placeholder="ID number" required>
-          <input name="name" placeholder="Full name" required>
-          <button class="btn primary">Save</button>
-          <button type="reset" class="btn">Clear</button>
-        </form>
+        <div class="row admin-only"><button id="addPerson" class="btn primary">Add member</button></div>
         <div class="card table-wrap"><table>
-          <thead><tr><th>ID</th><th>Name</th><th>Status</th><th class="admin-only">Actions</th></tr></thead>
+          <thead><tr><th>Photo</th><th>ID</th><th>Name</th><th>Status</th><th class="admin-only">Actions</th></tr></thead>
           <tbody id="peopleRows"></tbody>
         </table></div>
       </section>
@@ -134,13 +128,41 @@
       <select name="type" aria-label="Type"><option value="event">Event</option><option value="task">Task</option></select>
       <input name="title" placeholder="Title" required>
       <label class="inline">Date <input name="date" type="date" required></label>
-      <label class="inline">Time <input name="time" type="time" required></label>
+      <label class="inline">Time <input name="time" type="hidden"><button type="button" class="btn time-btn" data-time="time">Set time</button></label>
       <select name="person" aria-label="Assign to" hidden></select>
       <label class="inline">Color <input name="color" type="color" value="#067647"></label>
       <button id="scheduleSave" class="btn primary">Add</button>
       <button type="button" id="closeSchedule" class="btn">Close</button>
     </form>
     <table><tbody id="scheduleRows"></tbody></table>
+  </dialog>
+
+  <dialog id="personDialog">
+    <h3 id="personTitle"></h3>
+    <form id="personForm">
+      <input type="hidden" name="key">
+      <label>ID number <input name="idNo" required></label>
+      <label>Full name <input name="name" required></label>
+      <label>Photo <input name="photo" type="file" accept="image/*"></label>
+      <div class="row">
+        <button class="btn primary">Save</button>
+        <button type="button" id="closePerson" class="btn">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="timeDialog">
+    <h3>Set time</h3>
+    <div class="wheels">
+      <div class="wheel" id="hourWheel" tabindex="0" aria-label="Hour"></div>
+      <b>:</b>
+      <div class="wheel" id="minuteWheel" tabindex="0" aria-label="Minute"></div>
+      <div class="wheel" id="periodWheel" tabindex="0" aria-label="AM or PM"></div>
+    </div>
+    <div class="row">
+      <button type="button" id="timeSet" class="btn primary">Set</button>
+      <button type="button" id="timeCancel" class="btn">Cancel</button>
+    </div>
   </dialog>
 
   <div id="toast" class="toast" role="status"></div>
