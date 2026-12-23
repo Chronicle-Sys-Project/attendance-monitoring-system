@@ -155,9 +155,9 @@ a.btn{display:inline-block;color:inherit;text-decoration:none}
 .btn.telegram:hover{background:#15668f}
 .icon{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 
-/* ===== People card grid ===== */
+/* ===== Members card grid ===== */
 /* Up to 4 per row. When zoomed or on a small screen, cards drop to the next row instead of squeezing. */
-.people-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,max(260px,calc((100% - 48px) / 4))),1fr));gap:16px}
+.members-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,max(260px,calc((100% - 48px) / 4))),1fr));gap:16px}
 .pcard{display:flex;flex-direction:column;align-items:center;min-width:0;background:var(--card);border:1px solid var(--line);text-align:center;overflow-wrap:anywhere}
 .pcard-banner{align-self:stretch;height:72px;background:linear-gradient(135deg,var(--side),#24324f);display:flex;justify-content:flex-end;align-items:flex-start;padding:10px}
 .badge{font-size:.7rem;font-weight:700;padding:2px 8px;background:#a7f3d0;color:#064e3b}

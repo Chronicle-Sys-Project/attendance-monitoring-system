@@ -1,6 +1,6 @@
 // ============ 1. SAVED DATA (kept in this browser only) ============
 const KEY = 'attendance-v1';
-const empty = { users: [], people: [], records: [], activities: [], availability: {}, tasks: [], duties: {} };
+const empty = { users: [], members: [], records: [], activities: [], availability: {}, tasks: [], duties: {} };
 let db = load();
 let currentUser = null;
 let activityId = '';          // the activity being recorded
@@ -10,7 +10,12 @@ let shownMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 
 function load() {
   let data;
-  try { data = structuredClone({ ...empty, ...JSON.parse(localStorage.getItem(KEY)) }); }
+  try {
+    const stored = JSON.parse(localStorage.getItem(KEY));
+    // The list was saved as "people" before it was renamed to "members".
+    if (stored?.people) { stored.members ??= stored.people; delete stored.people; }
+    data = structuredClone({ ...empty, ...stored });
+  }
   catch { return structuredClone(empty); }
   // Older records were saved by date only: give each of those dates its own activity.
   data.records.filter(r => !r.activityId).forEach(r => {
@@ -38,7 +43,7 @@ const currentActivity = () => db.activities.find(a => a.id === activityId);
 const statusOf = (record, activity) => record ? (record.late ? 'Late' : 'On time')
   : activity && activity.date <= dateKey() ? 'Absent' : '';
 // Active members, plus anyone who already has a record for the activity.
-const membersOf = (activity) => activity ? db.people.filter(p => p.active || findRecord(p.key, activity.id)) : [];
+const membersOf = (activity) => activity ? db.members.filter(p => p.active || findRecord(p.key, activity.id)) : [];
 
 async function hash(password, salt) {
   const bytes = new TextEncoder().encode(salt + password);
@@ -147,7 +152,7 @@ document.querySelectorAll('[data-page]').forEach(b => b.onclick = () => showPage
 function render() {
   renderActivities();
   renderAttendance();
-  renderPeople();
+  renderMembers();
   renderReport();
   renderAvailability();
   renderDuty();
@@ -165,7 +170,7 @@ function countsOf(activity) {
   };
 }
 
-// What percent of the members on the masterlist (People tab) went to this activity.
+// What percent of the members on the masterlist (Masterlist tab) went to this activity.
 function summaryOf(activity) {
   const total = membersOf(activity).length;
   const { present, late } = countsOf(activity);
@@ -311,7 +316,7 @@ function openRecordDialog(person) {
   if (!activity) return toast('Choose an activity first');
   if (activity.date > dateKey()) return toast('That activity has not happened yet');
   const waiting = membersOf(activity).filter(p => !findRecord(p.key, activity.id));
-  if (!person && !waiting.length) return toast(db.people.length ? 'Everyone is already recorded' : 'Add members in the People tab first');
+  if (!person && !waiting.length) return toast(db.members.length ? 'Everyone is already recorded' : 'Add members in the Masterlist tab first');
 
   const form = $('#recordForm').elements;
   const rec = person && findRecord(person.key, activity.id);
@@ -410,20 +415,20 @@ function renderAttendance() {
 $('#activitySelect').onchange = (event) => { activityId = event.target.value; render(); };
 $('#search').oninput = renderAttendance;
 
-// ============ 7. PEOPLE ============
-function renderPeople() {
-  fillTable('#peopleRows', db.people.map(p => [
+// ============ 7. MASTERLIST ============
+function renderMembers() {
+  fillTable('#membersRows', db.members.map(p => [
     avatar(p), p.idNo, p.name, p.email ?? '', p.duty ?? '', p.telegram ? `@${p.telegram}` : '', p.active ? 'Active' : 'Inactive',
     isAdmin() ? [
       actionButton('Edit', () => openPersonDialog(p)),
     ] : [],
     telegramButton(p),
   ]), 9);
-  renderPeopleCards();
+  renderMembersCards();
 }
 
 const CARDS_PER_PAGE = 16;    // 4 columns x 4 rows
-let peoplePage = 0;           // the first page is 0
+let membersPage = 0;           // the first page is 0
 
 // Small square button that shows only an icon (the label is read by screen readers and on hover).
 function iconButton(label, path, onClick) {
@@ -487,24 +492,24 @@ function personCard(p, mainButtons) {
   return card;
 }
 
-function renderPeopleCards() {
-  const grid = $('#peopleView').value === 'grid';
-  $('#peopleTable').hidden = grid;
-  $('#peopleGrid').hidden = !grid;
-  const pages = Math.max(1, Math.ceil(db.people.length / CARDS_PER_PAGE));
-  peoplePage = Math.min(peoplePage, pages - 1);
-  const start = peoplePage * CARDS_PER_PAGE;
-  $('#peopleCards').replaceChildren(...(db.people.length
-    ? db.people.slice(start, start + CARDS_PER_PAGE).map(p => personCard(p))
+function renderMembersCards() {
+  const grid = $('#membersView').value === 'grid';
+  $('#membersTable').hidden = grid;
+  $('#membersGrid').hidden = !grid;
+  const pages = Math.max(1, Math.ceil(db.members.length / CARDS_PER_PAGE));
+  membersPage = Math.min(membersPage, pages - 1);
+  const start = membersPage * CARDS_PER_PAGE;
+  $('#membersCards').replaceChildren(...(db.members.length
+    ? db.members.slice(start, start + CARDS_PER_PAGE).map(p => personCard(p))
     : [make('p', { className: 'muted', textContent: 'No records yet' })]));
-  $('#peoplePager').hidden = pages === 1;     // no need for page buttons with 25 or fewer
-  $('#peoplePage').textContent = `Page ${peoplePage + 1} of ${pages}`;
-  $('#prevPeople').disabled = peoplePage === 0;
-  $('#nextPeople').disabled = peoplePage === pages - 1;
+  $('#membersPager').hidden = pages === 1;     // no need for page buttons with 25 or fewer
+  $('#membersPage').textContent = `Page ${membersPage + 1} of ${pages}`;
+  $('#prevMembers').disabled = membersPage === 0;
+  $('#nextMembers').disabled = membersPage === pages - 1;
 }
-$('#peopleView').onchange = renderPeopleCards;
-$('#prevPeople').onclick = () => { peoplePage--; renderPeopleCards(); };
-$('#nextPeople').onclick = () => { peoplePage++; renderPeopleCards(); };
+$('#membersView').onchange = renderMembersCards;
+$('#prevMembers').onclick = () => { membersPage--; renderMembersCards(); };
+$('#nextMembers').onclick = () => { membersPage++; renderMembersCards(); };
 
 $('#personForm').onsubmit = async (event) => {
   event.preventDefault();
@@ -520,15 +525,15 @@ $('#personForm').onsubmit = async (event) => {
   };
   if (Object.values(fields).some(value => !value)) return toast('Please fill in every field');
   fields.name = `${fields.firstName} ${fields.lastName}`;   // used by the other pages
-  if (db.people.some(p => p.idNo === fields.idNo && p.key !== data.key)) return toast('That school ID is already used');
-  if (db.people.some(p => p.email === fields.email && p.key !== data.key)) return toast('That email is already used');
+  if (db.members.some(p => p.idNo === fields.idNo && p.key !== data.key)) return toast('That school ID is already used');
+  if (db.members.some(p => p.email === fields.email && p.key !== data.key)) return toast('That email is already used');
   if (data.photo?.size) {
     try { fields.photo = await shrinkPhoto(data.photo); }
     catch { return toast('That file is not a readable picture'); }
   }
-  const person = db.people.find(p => p.key === data.key);
+  const person = db.members.find(p => p.key === data.key);
   if (person) Object.assign(person, fields);
-  else db.people.push({ key: newId(), code: newId(), active: true, ...fields });
+  else db.members.push({ key: newId(), code: newId(), active: true, ...fields });
   try { save(); }
   catch { return toast('Browser storage is full. Use fewer photos.'); }
   $('#personDialog').close();
@@ -572,7 +577,7 @@ $('#closePerson').onclick = () => $('#personDialog').close();
 function reportData() {
   const one = db.activities.find(a => a.id === $('#reportSelect').value);
   const activities = one ? [one] : db.activities.filter(a => a.date <= dateKey());
-  return db.people.map(person => {
+  return db.members.map(person => {
     const records = activities.map(a => findRecord(person.key, a.id));
     const present = records.filter(Boolean).length;
     return {
@@ -644,7 +649,7 @@ $('#exportBtn').onclick = () => {
 // ============ 9. AVAILABILITY HEATMAP ============
 // db.availability looks like { '2026-12-23': { personKey: true or false } }
 const answerOf = (date, personKey) => db.availability[date]?.[personKey];
-const activeMembers = () => db.people.filter(p => p.active);
+const activeMembers = () => db.members.filter(p => p.active);
 
 function setAnswer(date, personKey, value) {
   const day = db.availability[date] ??= {};
@@ -741,7 +746,7 @@ function renderSchedule(members) {
     actionButton('Delete', () => deleteActivity(a)),
   ] : []]);
   const tasks = db.tasks.filter(t => t.date === pickedDay).map(t => [t.done ? 'Task (done)' : 'Task', t.title, t.time,
-    db.people.find(p => p.key === t.personKey)?.name ?? 'Whole team', isAdmin() ? [
+    db.members.find(p => p.key === t.personKey)?.name ?? 'Whole team', isAdmin() ? [
       actionButton(t.done ? 'Undo' : 'Done', () => { t.done = !t.done; save(); render(); }),
       actionButton('Edit', () => editSchedule('task', t)),
       actionButton('Delete', () => {
@@ -907,7 +912,7 @@ function avatar(person) {
 }
 
 function memberCard(activity, duty) {
-  const person = db.people.find(p => p.key === duty.personKey);
+  const person = db.members.find(p => p.key === duty.personKey);
   const role = isAdmin()
     ? make('input', { value: duty.role, placeholder: 'Role / duty', ariaLabel: `Duty of ${person.name}`,
         onchange: (e) => { duty.role = e.target.value.trim(); save(); toast('Duty saved'); } })
@@ -927,7 +932,7 @@ function exportControls(activity, duties) {
   const format = make('select', { ariaLabel: 'File type' },
     new Option('PDF', 'pdf'), new Option('PNG image', 'png'), new Option('JPEG image', 'jpeg'));
   const button = actionButton('Export task assignment', async () => {
-    const rows = duties.map(duty => ({ duty, person: db.people.find(p => p.key === duty.personKey) }));
+    const rows = duties.map(duty => ({ duty, person: db.members.find(p => p.key === duty.personKey) }));
     button.disabled = true;
     try { await exportSheet(activity, rows, format.value); }
     catch { toast('Export failed'); }
@@ -957,7 +962,7 @@ function addMemberRow(activity, duties) {
       return new Option(`${p.name}${answer === true ? ' (available)' : answer === false ? ' (not available)' : ''}`, p.key);
     }));
   const button = actionButton('Add member', () => {
-    if (!select.value) return toast(free.length ? 'Choose a member first' : 'Add members in the People tab first');
+    if (!select.value) return toast(free.length ? 'Choose a member first' : 'Add members in the Masterlist tab first');
     (db.duties[activity.id] ??= []).push({ personKey: select.value, role: '' });
     save();
     renderDuty();
@@ -1002,7 +1007,7 @@ function taskCard(p) {
 }
 
 function renderTaskList() {
-  const person = db.people.find(p => p.key === viewedKey);
+  const person = db.members.find(p => p.key === viewedKey);
   if (!person) return;
   $('#viewTaskTitle').textContent = `Tasks - ${person.name}`;
   fillTable('#viewTaskRows', tasksOf(person.key).map(t => [
@@ -1026,7 +1031,7 @@ function renderTaskList() {
 function renderTasks() {
   const members = activeMembers();
   $('#taskCards').replaceChildren(...(members.length ? members.map(taskCard)
-    : [make('p', { className: 'muted', textContent: 'Add members in the People tab first.' })]));
+    : [make('p', { className: 'muted', textContent: 'Add members in the Masterlist tab first.' })]));
   renderTaskList();
 }
 
