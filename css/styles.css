@@ -22,10 +22,6 @@ h2{margin-bottom:4px}
 
 /* ===== Cards, forms, buttons ===== */
 .card{background:var(--card);border:1px solid var(--line);border-radius:0;padding:18px}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
-#dashboard{width:100%;max-width:760px;margin:0 auto}
-.stat{padding:18px}
-.stat b{display:block;font-size:2rem}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 label{display:flex;flex-direction:column;gap:4px;font-size:.9rem;font-weight:600}
 label.inline{flex-direction:row;align-items:center}
@@ -34,6 +30,14 @@ input:focus,select:focus{outline:2px solid var(--primary)}
 .btn{font:inherit;padding:9px 16px;border:1px solid var(--line);border-radius:0;background:#fff;cursor:pointer}
 .btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
 .btn.small{padding:4px 10px;font-size:.85rem;margin-right:4px}
+
+/* ===== Availability heatmap ===== */
+.calendar{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:10px}
+.weekday{font-size:.8rem;font-weight:700;color:var(--muted);text-align:center}
+.day{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;min-height:72px;padding:6px;border:1px solid var(--line);background:#fff;color:var(--text);font:inherit;font-size:.8rem;cursor:pointer;overflow:hidden}
+.day span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.day.dark{color:#fff}
+.day.picked{outline:3px solid var(--text)}
 
 /* ===== Tables ===== */
 .table-wrap{overflow-x:auto}
@@ -45,12 +49,10 @@ td.empty{text-align:center;color:var(--muted)}
 /* ===== Login, scan, popups ===== */
 .login{min-height:100vh;display:grid;place-items:center;padding:16px}
 .login-card{width:min(380px,100%);display:flex;flex-direction:column;gap:14px}
-#scanForm{display:flex;flex-direction:column;gap:12px;max-width:520px}
-.result{font-size:1.3rem;font-weight:700}
-.result.ok{color:#067647}.result.bad{color:#b42318}
 dialog{margin:auto;border:0;border-radius:0;padding:24px;text-align:center}
+#scheduleDialog{width:min(640px,94%);text-align:left}
+#scheduleDialog .row,#scheduleDialog table{margin-top:12px}
 dialog::backdrop{background:#0008}
-#qrImage svg{width:220px;height:220px}
 .toast{position:fixed;right:20px;bottom:20px;background:var(--side);color:#fff;padding:12px 18px;border-radius:0;opacity:0;pointer-events:none}
 .toast.show{opacity:1}
 .viewer .admin-only{display:none!important}
@@ -63,5 +65,9 @@ dialog::backdrop{background:#0008}
   .content{padding:16px}
 }
 
-/* ===== Printing a QR code ===== */
-@media print{body>*:not(dialog),.no-print{display:none!important}}
+/* ===== Printing the report (PDF) ===== */
+@media print{
+  .sidebar,.no-print,.toast{display:none!important}
+  .app{display:block}
+  body{background:#fff}
+}

@@ -1,13 +1,23 @@
 // ============ 1. SAVED DATA (kept in this browser only) ============
 const KEY = 'attendance-v1';
-const empty = { users: [], people: [], records: [], lateTime: '08:00' };
+const empty = { users: [], people: [], records: [], activities: [], team: '', availability: {}, tasks: [] };
 let db = load();
 let currentUser = null;
-let camera = null;
+let activityId = '';          // the activity being recorded
+let pickedDay = '';           // the day opened on the heatmap
+let shownMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 
 function load() {
-  try { return { ...empty, ...JSON.parse(localStorage.getItem(KEY)) }; }
+  let data;
+  try { data = structuredClone({ ...empty, ...JSON.parse(localStorage.getItem(KEY)) }); }
   catch { return structuredClone(empty); }
+  // Older records were saved by date only: give each of those dates its own activity.
+  data.records.filter(r => !r.activityId).forEach(r => {
+    r.activityId = `day-${r.date}`;
+    if (!data.activities.some(a => a.id === r.activityId))
+      data.activities.push({ id: r.activityId, title: 'Attendance', date: r.date, late: data.lateTime || '08:00' });
+  });
+  return data;
 }
 function save() { localStorage.setItem(KEY, JSON.stringify(db)); }
 
@@ -18,8 +28,12 @@ const pad = (n) => String(n).padStart(2, '0');
 const dateKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const clock = (d = new Date()) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const isAdmin = () => currentUser?.role === 'admin';
-const findRecord = (personKey, date) => db.records.find(r => r.personKey === personKey && r.date === date);
-const statusOf = (record) => !record ? 'Absent' : record.late ? 'Late' : 'On time';
+const findRecord = (personKey, id) => db.records.find(r => r.personKey === personKey && r.activityId === id);
+const currentActivity = () => db.activities.find(a => a.id === activityId);
+const statusOf = (record, activity) => record ? (record.late ? 'Late' : 'On time')
+  : activity && activity.date <= dateKey() ? 'Absent' : '';
+// Active members, plus anyone who already has a record for the activity.
+const membersOf = (activity) => activity ? db.people.filter(p => p.active || findRecord(p.key, activity.id)) : [];
 
 async function hash(password, salt) {
   const bytes = new TextEncoder().encode(salt + password);
@@ -51,6 +65,7 @@ function fillTable(selector, rows, columns) {
     values.forEach(value => {
       const td = tr.insertCell();
       if (Array.isArray(value)) { td.className = 'admin-only'; td.append(...value); }
+      else if (value instanceof Node) td.append(value);
       else td.textContent = value;
     });
   });
@@ -68,7 +83,6 @@ function actionButton(label, onClick) {
 const REQUIRE_LOGIN = false; // set to true to bring the login back
 
 function showLogin() {
-  stopCamera();
   currentUser = null;
   const firstRun = db.users.length === 0;
   $('#loginHint').textContent = firstRun ? 'First time: create your admin account.' : 'Log in to continue.';
@@ -99,55 +113,95 @@ function enter(user) {
   $('#app').hidden = false;
   $('#app').classList.toggle('viewer', !isAdmin());
   $('#whoami').textContent = `${user.username} (${user.role})`;
-  $('#dateFilter').value = dateKey();
-  showPage('dashboard');
+  activityId = db.activities.find(a => a.date === dateKey())?.id ?? '';
+  showPage('activities');
 }
 
 $('#logout').onclick = showLogin;
 
 // ============ 4. PAGES ============
 function showPage(name) {
-  if (name !== 'scan') stopCamera();
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === name));
   document.querySelectorAll('[data-page]').forEach(b => b.classList.toggle('active', b.dataset.page === name));
   render();
-  if (name === 'scan') $('#scanInput').focus();
 }
 document.querySelectorAll('[data-page]').forEach(b => b.onclick = () => showPage(b.dataset.page));
 
 function render() {
-  renderDashboard();
+  renderActivities();
   renderAttendance();
   renderPeople();
-  renderUsers();
+  renderReport();
+  renderAvailability();
 }
 
-// ============ 5. DASHBOARD ============
-function renderDashboard() {
-  const today = dateKey();
-  const active = db.people.filter(p => p.active);
-  const records = db.records.filter(r => r.date === today);
-  $('#today').textContent = new Date().toDateString();
-  $('#statPresent').textContent = records.length;
-  $('#statLate').textContent = records.filter(r => r.late).length;
-  $('#statAbsent').textContent = active.filter(p => !findRecord(p.key, today)).length;
-  $('#lateTime').value = db.lateTime;
+// ============ 5. ACTIVITIES ============
+function countsOf(activity) {
+  const list = membersOf(activity).map(p => findRecord(p.key, activity.id));
+  const present = list.filter(Boolean);
+  return {
+    present: present.length,
+    late: present.filter(r => r.late).length,
+    absent: activity.date <= dateKey() ? list.length - present.length : 0,
+  };
 }
-$('#lateTime').onchange = (event) => {
-  if (!isAdmin() || !event.target.value) return;
-  db.lateTime = event.target.value;
+
+function deleteActivity(a) {
+  if (!confirm(`Delete ${a.title} (${a.date}) and its records?`)) return;
+  db.activities = db.activities.filter(x => x.id !== a.id);
+  db.records = db.records.filter(r => r.activityId !== a.id);
+  if (activityId === a.id) activityId = '';
   save();
-  toast('Late time saved (applies to new time-ins)');
+  render();
+}
+
+function openActivity(id, page) {
+  activityId = id;
+  showPage(page);
+}
+
+function renderActivities() {
+  $('#teamSelect').value = db.team;
+  const newestFirst = [...db.activities].sort((a, b) => b.date.localeCompare(a.date));
+  fillTable('#activityRows', newestFirst.map(a => {
+    const { present, late, absent } = countsOf(a);
+    const buttons = [actionButton('Open', () => openActivity(a.id, 'attendance'))];
+    if (isAdmin()) buttons.push(actionButton('Delete', () => deleteActivity(a)));
+    const actions = document.createElement('span');
+    actions.append(...buttons);
+    return [a.title, a.date, present, late, absent, actions];
+  }), 6);
+
+  $('#activitySelect').replaceChildren(new Option('Choose an activity', ''),
+    ...newestFirst.map(a => new Option(`${a.title} (${a.date})`, a.id)));
+  $('#activitySelect').value = activityId;
+}
+$('#teamSelect').onchange = (event) => { db.team = event.target.value; save(); };
+
+$('#activityForm').onsubmit = (event) => {
+  event.preventDefault();
+  if (!isAdmin()) return;
+  const data = Object.fromEntries(new FormData(event.target));
+  if (!data.title.trim()) return toast('Activity name is required');
+  const activity = { id: newId(), title: data.title.trim(), date: data.date, late: data.late };
+  db.activities.push(activity);
+  if (activity.date === dateKey()) activityId = activity.id;
+  save();
+  event.target.reset();
+  render();
+  toast('Activity added');
 };
 
 // ============ 6. ATTENDANCE ============
 // Returns a message describing what happened.
 function record(person, action) {
+  const activity = currentActivity();
   const now = new Date();
-  const existing = findRecord(person.key, dateKey(now));
+  if (!activity || activity.date !== dateKey(now)) return { ok: false, text: 'Open an activity dated today first' };
+  const existing = findRecord(person.key, activity.id);
   if (action === 'in') {
     if (existing) return { ok: false, text: `${person.name} already timed in` };
-    db.records.push({ personKey: person.key, date: dateKey(now), timeIn: clock(now), timeOut: '', late: clock(now) > db.lateTime, stamp: now.getTime() });
+    db.records.push({ personKey: person.key, activityId: activity.id, date: activity.date, timeIn: clock(now), timeOut: '', late: clock(now) > activity.late, stamp: now.getTime() });
   } else {
     if (!existing) return { ok: false, text: `${person.name} has not timed in yet` };
     if (existing.timeOut) return { ok: false, text: `${person.name} already timed out` };
@@ -159,58 +213,48 @@ function record(person, action) {
 
 // The rows shown on screen are also the rows that get exported.
 function attendanceList() {
-  const date = $('#dateFilter').value || dateKey();
+  const activity = currentActivity();
   const term = $('#search').value.trim().toLowerCase();
-  return db.people
-    .filter(p => p.active || findRecord(p.key, date))
+  return membersOf(activity)
     .filter(p => `${p.idNo} ${p.name}`.toLowerCase().includes(term))
-    .map(p => ({ person: p, date, rec: findRecord(p.key, date) }));
+    .map(p => ({ person: p, activity, rec: findRecord(p.key, activity.id) }));
 }
 
 function renderAttendance() {
-  fillTable('#attendanceRows', attendanceList().map(({ person, date, rec }) => {
-    const buttons = date === dateKey() && isAdmin()
+  const activity = currentActivity();
+  if (activity) {
+    const { present, late, absent } = countsOf(activity);
+    $('#counts').textContent = `Present: ${present}   Late: ${late}   Absent: ${absent}`;
+  } else $('#counts').textContent = 'Choose an activity to see its attendance.';
+  fillTable('#attendanceRows', attendanceList().map(({ person, rec }) => {
+    const buttons = activity.date === dateKey() && isAdmin()
       ? ['in', 'out'].map(a => actionButton(`Time ${a}`, () => { toast(record(person, a).text); render(); }))
       : [];
-    return [person.idNo, person.name, person.department, rec?.timeIn ?? '', rec?.timeOut ?? '', statusOf(rec), buttons];
-  }), 7);
+    return [person.idNo, person.name, rec?.timeIn ?? '', rec?.timeOut ?? '', statusOf(rec, activity), buttons];
+  }), 6);
 }
-$('#dateFilter').onchange = renderAttendance;
+$('#activitySelect').onchange = (event) => { activityId = event.target.value; render(); };
 $('#search').oninput = renderAttendance;
-
-$('#exportBtn').onclick = () => {
-  const header = ['Date', 'ID', 'Name', 'Department', 'Time in', 'Time out', 'Status'];
-  const rows = attendanceList().map(({ person, date, rec }) => [date, person.idNo, person.name, person.department, rec?.timeIn ?? '', rec?.timeOut ?? '', statusOf(rec)]);
-  // A leading ' stops Excel from treating typed text as a formula.
-  const safe = (v) => `"${String(v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
-  const csv = [header, ...rows].map(row => row.map(safe).join(',')).join('\r\n');
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' }));
-  link.download = `attendance-${$('#dateFilter').value || dateKey()}.csv`;
-  link.click();
-  URL.revokeObjectURL(link.href);
-};
 
 // ============ 7. PEOPLE ============
 function renderPeople() {
   fillTable('#peopleRows', db.people.map(p => [
-    p.idNo, p.name, p.department, p.active ? 'Active' : 'Inactive',
+    p.idNo, p.name, p.active ? 'Active' : 'Inactive',
     isAdmin() ? [
       actionButton('Edit', () => {
         const form = $('#personForm').elements;
-        ['key', 'idNo', 'name', 'department'].forEach(f => form[f].value = p[f]);
+        ['key', 'idNo', 'name'].forEach(f => form[f].value = p[f]);
       }),
       actionButton(p.active ? 'Deactivate' : 'Activate', () => { p.active = !p.active; save(); render(); }),
-      actionButton('QR', () => showQr(p)),
     ] : [],
-  ]), 5);
+  ]), 4);
 }
 
 $('#personForm').onsubmit = (event) => {
   event.preventDefault();
   if (!isAdmin()) return;
   const data = Object.fromEntries(new FormData(event.target));
-  const fields = { idNo: data.idNo.trim(), name: data.name.trim(), department: data.department.trim() };
+  const fields = { idNo: data.idNo.trim(), name: data.name.trim() };
   if (!fields.idNo || !fields.name) return toast('ID number and name are required');
   if (db.people.some(p => p.idNo === fields.idNo && p.key !== data.key)) return toast('That ID number is already used');
   const person = db.people.find(p => p.key === data.key);
@@ -224,98 +268,206 @@ $('#personForm').onsubmit = (event) => {
 };
 $('#personForm').onreset = (event) => { event.target.elements.key.value = ''; };
 
-// ============ 8. QR CODES AND SCANNING ============
-function showQr(person) {
-  const qr = qrcode(0, 'M');      // 0 = pick the size automatically
-  qr.addData(person.code);
-  qr.make();
-  $('#qrImage').innerHTML = qr.createSvgTag({ scalable: true });
-  $('#qrName').textContent = `${person.name} (${person.idNo})`;
-  $('#qrCode').textContent = person.code;
-  $('#qrDialog').showModal();
+// ============ 8. REPORT ============
+// Either one activity (who was there) or all of them (totals for each member).
+function reportData() {
+  const one = db.activities.find(a => a.id === $('#reportSelect').value);
+  const activities = one ? [one] : db.activities.filter(a => a.date <= dateKey());
+  return db.people.map(person => {
+    const records = activities.map(a => findRecord(person.key, a.id));
+    const present = records.filter(Boolean).length;
+    return {
+      person, one, rec: one && records[0], present,
+      late: records.filter(r => r?.late).length,
+      absent: activities.filter(a => a.date <= dateKey()).length - (one && one.date > dateKey() ? 0 : present),
+    };
+  }).filter(row => row.present || (row.person.active && activities.length));
 }
-$('#printQr').onclick = () => window.print();
-$('#closeQr').onclick = () => $('#qrDialog').close();
 
-// First scan of the day = time in. A later scan = time out.
-function handleScan(code) {
-  if (!isAdmin() || !code) return;
-  const person = db.people.find(p => p.code === code);
-  let result;
-  if (!person) result = { ok: false, text: 'Unknown QR code' };
-  else if (!person.active) result = { ok: false, text: `${person.name} is inactive` };
-  else {
-    const today = findRecord(person.key, dateKey());
-    if (today && Date.now() - today.stamp < 60000) result = { ok: false, text: `${person.name} was just scanned` };
-    else result = record(person, today ? 'out' : 'in');
+// The same title, columns and rows are used on screen and in every file type.
+function reportTable() {
+  const data = reportData();
+  const one = data[0]?.one ?? db.activities.find(a => a.id === $('#reportSelect').value);
+  const title = [db.team, one ? `${one.title} (${one.date})` : 'All activities'].filter(Boolean).join(' - ');
+  const header = one ? ['ID', 'Name', 'Time in', 'Time out', 'Status'] : ['ID', 'Name', 'Present', 'Late', 'Absent'];
+  const rows = data.map(({ person, rec, present, late, absent }) => one
+    ? [person.idNo, person.name, rec?.timeIn ?? '', rec?.timeOut ?? '', statusOf(rec, one)]
+    : [person.idNo, person.name, present, late, absent]);
+  return { title, header, rows, date: one?.date ?? dateKey() };
+}
+
+function renderReport() {
+  const chosen = $('#reportSelect').value;
+  $('#reportSelect').replaceChildren(new Option('All activities (totals)', ''),
+    ...[...db.activities].sort((a, b) => b.date.localeCompare(a.date)).map(a => new Option(`${a.title} (${a.date})`, a.id)));
+  $('#reportSelect').value = db.activities.some(a => a.id === chosen) ? chosen : '';
+  const { title, header, rows } = reportTable();
+  $('#reportTitle').textContent = title;
+  const headRow = document.createElement('tr');
+  headRow.append(...header.map(text => Object.assign(document.createElement('th'), { textContent: text })));
+  $('#reportHead').replaceChildren(headRow);
+  fillTable('#reportRows', rows, header.length);
+}
+$('#reportSelect').onchange = renderReport;
+
+function download(name, text, type) {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob(['\ufeff' + text], { type }));
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
+
+$('#exportBtn').onclick = () => {
+  renderReport();
+  const { title, header, rows, date } = reportTable();
+  if (rows.length === 0) return toast('Nothing to export yet');
+  const format = $('#formatSelect').value;
+  const name = `attendance-${date}`;
+
+  if (format === 'pdf') {
+    // Opens the print window: choose "Save as PDF" there.
+    const oldTitle = document.title;
+    document.title = name;          // becomes the suggested file name
+    window.print();
+    document.title = oldTitle;
+  } else if (format === 'doc') {
+    const heading = Object.assign(document.createElement('h2'), { textContent: title });
+    const table = $('#reportRows').closest('table').outerHTML;
+    download(`${name}.doc`, `<html><head><meta charset="utf-8"><style>table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:6px;text-align:left}</style></head><body>${heading.outerHTML}${table}</body></html>`, 'application/msword');
+  } else {
+    // A leading ' stops Excel from treating typed text as a formula.
+    const safe = (v) => `"${String(v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
+    download(`${name}.csv`, [[title], header, ...rows].map(row => row.map(safe).join(',')).join('\r\n'), 'text/csv');
   }
-  $('#scanResult').textContent = result.text;
-  $('#scanResult').className = `result ${result.ok ? 'ok' : 'bad'}`;
-  render();
-}
-
-$('#scanForm').onsubmit = (event) => {
-  event.preventDefault();
-  handleScan($('#scanInput').value.trim());
-  $('#scanInput').value = '';
-  $('#scanInput').focus();
 };
 
-// The camera needs https (for example the Netlify link) or localhost.
-$('#cameraBtn').onclick = async () => {
-  if (camera) return stopCamera();
-  camera = new Html5Qrcode('camera');
-  let last = '';
-  try {
-    await camera.start({ facingMode: 'environment' }, { fps: 8, qrbox: 220 }, (code) => {
-      if (code === last) return;          // ignore the same code while it stays in view
-      last = code;
-      setTimeout(() => last = '', 3000);
-      handleScan(code);
-    });
-    $('#cameraBtn').textContent = 'Stop camera';
-  } catch {
-    camera = null;
-    toast('Camera not available');
+// ============ 9. AVAILABILITY HEATMAP ============
+// db.availability looks like { '2026-12-23': { personKey: true or false } }
+const answerOf = (date, personKey) => db.availability[date]?.[personKey];
+const activeMembers = () => db.people.filter(p => p.active);
+
+function setAnswer(date, personKey, value) {
+  const day = db.availability[date] ??= {};
+  if (day[personKey] === value) delete day[personKey];    // press again to clear
+  else day[personKey] = value;
+  save();
+  renderAvailability();
+}
+
+function renderAvailability() {
+  const members = activeMembers();
+  const year = shownMonth.getFullYear();
+  const month = shownMonth.getMonth();
+  if (!pickedDay) pickedDay = dateKey();
+  $('#monthName').textContent = shownMonth.toLocaleDateString('en', { month: 'long', year: 'numeric' });
+
+  const cells = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(name =>
+    Object.assign(document.createElement('span'), { className: 'weekday', textContent: name }));
+  for (let i = 0; i < shownMonth.getDay(); i++) cells.push(document.createElement('span'));
+
+  const lastDay = new Date(year, month + 1, 0).getDate();
+  for (let n = 1; n <= lastDay; n++) {
+    const date = dateKey(new Date(year, month, n));
+    const free = members.filter(p => answerOf(date, p.key) === true).length;
+    const share = members.length ? free / members.length : 0;
+    const cell = document.createElement('button');
+    cell.className = `day${date === pickedDay ? ' picked' : ''}${share > 0.5 ? ' dark' : ''}`;
+    if (free) cell.style.background = `rgba(47, 91, 234, ${0.15 + 0.85 * share})`;
+    const lines = [String(n), free ? `${free} free` : '', ...[...db.activities, ...db.tasks].filter(item => item.date === date).map(item => item.title)];
+    cell.append(...lines.filter(Boolean).map(text => Object.assign(document.createElement('span'), { textContent: text })));
+    cell.onclick = () => { pickedDay = date; renderAvailability(); };
+    cells.push(cell);
   }
+  $('#calendar').replaceChildren(...cells);
+  renderDay(members);
+  renderSchedule(members);
+}
+
+function renderDay(members) {
+  $('#dayTitle').textContent = new Date(`${pickedDay}T00:00`).toDateString();
+  const count = (value) => members.filter(p => answerOf(pickedDay, p.key) === value).length;
+  $('#daySummary').textContent = `Available: ${count(true)}   Not available: ${count(false)}   No answer: ${count(undefined)}`;
+  const order = (p) => ({ true: 0, undefined: 1, false: 2 })[answerOf(pickedDay, p.key)];
+  fillTable('#dayRows', [...members].sort((a, b) => order(a) - order(b)).map(p => {
+    const answer = answerOf(pickedDay, p.key);
+    const buttons = isAdmin() ? [['Available', true], ['Not available', false]].map(([label, value]) => {
+      const button = actionButton(label, () => setAnswer(pickedDay, p.key, value));
+      if (answer === value) button.classList.add('primary');
+      return button;
+    }) : [];
+    return [p.name, answer === true ? 'Available' : answer === false ? 'Not available' : 'No answer', buttons];
+  }), 3);
+}
+
+function changeMonth(step) {
+  shownMonth = new Date(shownMonth.getFullYear(), shownMonth.getMonth() + step, 1);
+  pickedDay = dateKey(shownMonth);
+  renderAvailability();
+}
+$('#prevMonth').onclick = () => changeMonth(-1);
+$('#nextMonth').onclick = () => changeMonth(1);
+
+// ============ 10. SCHEDULE ============
+// Events are activities (so attendance can be taken). Tasks can be assigned to a member.
+function renderSchedule(members) {
+  const select = $('#scheduleForm').elements.person;
+  const chosen = select.value;
+  // Each name shows the answer for the picked day, to help choose who to assign.
+  select.replaceChildren(new Option('Whole team', ''), ...members.map(p => {
+    const answer = answerOf(pickedDay, p.key);
+    return new Option(`${p.name}${answer === true ? ' (available)' : answer === false ? ' (not available)' : ''}`, p.key);
+  }));
+  select.value = members.some(p => p.key === chosen) ? chosen : '';
+
+  const events = db.activities.filter(a => a.date === pickedDay).map(a => ['Event', a.title, a.late, 'Whole team', isAdmin() ? [
+    actionButton('Attendance', () => { $('#scheduleDialog').close(); openActivity(a.id, 'attendance'); }),
+    actionButton('Delete', () => deleteActivity(a)),
+  ] : []]);
+  const tasks = db.tasks.filter(t => t.date === pickedDay).map(t => [t.done ? 'Task (done)' : 'Task', t.title, t.time,
+    db.people.find(p => p.key === t.personKey)?.name ?? 'Whole team', isAdmin() ? [
+      actionButton(t.done ? 'Undo' : 'Done', () => { t.done = !t.done; save(); render(); }),
+      actionButton('Delete', () => {
+        if (!confirm(`Delete ${t.title}?`)) return;
+        db.tasks = db.tasks.filter(x => x.id !== t.id);
+        save();
+        render();
+      }),
+    ] : []]);
+  const items = [...events, ...tasks].sort((a, b) => a[2].localeCompare(b[2]));
+  $('#scheduleTitle').textContent = `Create schedule - ${new Date(`${pickedDay}T00:00`).toDateString()}`;
+  fillTable('#scheduleRows', items, 5);
+  $('#scheduleRows').closest('table').hidden = items.length === 0;
+}
+
+$('#openSchedule').onclick = () => $('#scheduleDialog').showModal();
+$('#closeSchedule').onclick = () => $('#scheduleDialog').close();
+
+$('#scheduleForm').elements.type.onchange = (event) => {
+  const task = event.target.value === 'task';
+  const form = event.target.form.elements;
+  form.person.hidden = !task;
+  form.time.required = !task;      // an event needs a time: later time-ins count as late
 };
 
-function stopCamera() {
-  if (!camera) return;
-  const running = camera;
-  camera = null;
-  running.stop().then(() => running.clear()).catch(() => {});
-  $('#cameraBtn').textContent = 'Use camera';
-}
-
-// ============ 9. USERS ============
-function renderUsers() {
-  if (!isAdmin()) return fillTable('#userRows', [], 3);
-  fillTable('#userRows', db.users.map(u => [u.username, u.role,
-    u.key === currentUser.key ? 'You' : [actionButton('Delete', () => {
-      if (!confirm(`Delete ${u.username}?`)) return;
-      db.users = db.users.filter(x => x.key !== u.key);
-      save();
-      render();
-    })],
-  ]), 3);
-}
-
-$('#userForm').onsubmit = async (event) => {
+$('#scheduleForm').onsubmit = (event) => {
   event.preventDefault();
   if (!isAdmin()) return;
-  const form = event.target;
-  const { username, password, role } = Object.fromEntries(new FormData(form));
-  if (!username.trim() || db.users.some(u => u.username === username.trim())) return toast('Username is empty or taken');
-  await addUser(username.trim(), password, role);
-  form.reset();
+  const { type, title, time, person } = Object.fromEntries(new FormData(event.target));
+  if (!title.trim()) return toast('Title is required');
+  if (type === 'event') db.activities.push({ id: newId(), title: title.trim(), date: pickedDay, late: time });
+  else db.tasks.push({ id: newId(), title: title.trim(), date: pickedDay, time, personKey: person, done: false });
+  save();
+  event.target.elements.title.value = '';
   render();
-  toast('User added');
+  $('#scheduleDialog').close();
+  toast('Added to the schedule');
 };
 
 // ============ START ============
 if (REQUIRE_LOGIN) showLogin();
 else {
   $('#logout').style.display = 'none';
+  $('#whoami').hidden = true;
   enter({ key: 'guest', username: 'Guest', role: 'admin' });
 }
