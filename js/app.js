@@ -151,6 +151,7 @@ function render() {
   renderReport();
   renderAvailability();
   renderDuty();
+  renderTasks();
 }
 
 // ============ 5. ACTIVITIES ============
@@ -167,15 +168,20 @@ function countsOf(activity) {
 // What percent of the members on the masterlist (People tab) went to this activity.
 function summaryOf(activity) {
   const total = membersOf(activity).length;
-  const { present } = countsOf(activity);
+  const { present, late } = countsOf(activity);
   if (activity.date > dateKey()) return 'Upcoming';
   if (!total) return '—';
   const percent = Math.round(present / total * 100);
-  const fill = make('i');
-  fill.style.width = `${percent}%`;
+  // One bar shared by everyone: green is on time, yellow is late, red is absent.
+  const parts = [['on-time', present - late, 'present'], ['late', late, 'late'], ['absent', total - present, 'absent']];
+  const segments = parts.filter(([, count]) => count).map(([name, count, label]) => {
+    const segment = make('i', { className: name, title: `${count} ${label}` });
+    segment.style.width = `${count / total * 100}%`;
+    return segment;
+  });
   return make('div', { className: 'summary' },
     make('b', { textContent: `${percent}% attended` }),
-    make('div', { className: 'bar' }, fill));
+    make('div', { className: 'bar' }, ...segments));
 }
 
 function deleteActivity(a) {
@@ -297,22 +303,83 @@ function record(person) {
   return { ok: true, text: `${person.name}: recorded at ${clock(now)}` };
 }
 
-// Opens the time picker to correct a time, or to add one that was missed.
-function editTimeButton(person, activity) {
-  const button = actionButton('Edit time', () => {
-    const current = findRecord(person.key, activity.id);
-    openTimePicker(current?.timeIn || activity.late, (time) => {
-      let rec = findRecord(person.key, activity.id);
-      if (!rec) {
-        rec = { personKey: person.key, activityId: activity.id, date: activity.date, stamp: Date.now() };
-        db.records.push(rec);
-      }
-      Object.assign(rec, { timeIn: time, late: time > activity.late });
-      save();
-      render();
-      toast(`${person.name}: time set to ${time}`);
-    });
+// The popup for adding, correcting or deleting one attendance record.
+let recordPersonKey = '';      // the member being edited; empty when adding
+
+function openRecordDialog(person) {
+  const activity = currentActivity();
+  if (!activity) return toast('Choose an activity first');
+  if (activity.date > dateKey()) return toast('That activity has not happened yet');
+  const waiting = membersOf(activity).filter(p => !findRecord(p.key, activity.id));
+  if (!person && !waiting.length) return toast(db.people.length ? 'Everyone is already recorded' : 'Add members in the People tab first');
+
+  const form = $('#recordForm').elements;
+  const rec = person && findRecord(person.key, activity.id);
+  recordPersonKey = person?.key ?? '';
+  $('#recordTitle').textContent = person ? `Edit - ${person.name}` : 'Manual add';
+  form.person.replaceChildren(...waiting.map(p => new Option(p.name, p.key)));
+  form.person.hidden = Boolean(person);
+  setTime(form.time, rec?.timeIn || activity.late);
+  form.status.value = rec ? (rec.late ? 'late' : 'ontime') : person ? 'absent' : 'ontime';
+  form.status.options[2].hidden = !person;              // "Absent" is only for editing
+  $('#recordDelete').hidden = !rec;
+  $('#recordDialog').showModal();
+}
+
+// Removing the record is what marks someone absent.
+function removeRecord(personKey) {
+  db.records = db.records.filter(r => !(r.personKey === personKey && r.activityId === activityId));
+}
+
+function closeRecordDialog(message) {
+  save();
+  render();
+  $('#recordDialog').close();
+  toast(message);
+}
+
+$('#manualAdd').onclick = () => openRecordDialog();
+$('#recordClose').onclick = () => $('#recordDialog').close();
+
+$('#recordTime').onclick = () => {
+  const form = $('#recordForm').elements;
+  openTimePicker(form.time.value, (time) => {
+    setTime(form.time, time);
+    form.status.value = time > currentActivity().late ? 'late' : 'ontime';   // can still be changed
   });
+};
+
+$('#recordDelete').onclick = () => {
+  if (!confirm('Delete this attendance record?')) return;
+  removeRecord(recordPersonKey);
+  closeRecordDialog('Record deleted');
+};
+
+$('#recordForm').onsubmit = (event) => {
+  event.preventDefault();
+  const activity = currentActivity();
+  if (!isAdmin() || !activity) return;
+  const form = event.target.elements;
+  const personKey = recordPersonKey || form.person.value;
+  const time = form.time.value;
+  const status = form.status.value;
+  if (status === 'absent') {
+    removeRecord(personKey);
+    return closeRecordDialog('Marked absent');
+  }
+  let rec = findRecord(personKey, activity.id);
+  if (!rec) {
+    rec = { personKey, activityId: activity.id, date: activity.date, stamp: Date.now() };
+    db.records.push(rec);
+  }
+  const late = status === 'late';
+  // manual: the chosen status differs from the clock, so keep it if the activity time changes.
+  Object.assign(rec, { timeIn: time, late, manual: late !== time > activity.late });
+  closeRecordDialog('Attendance saved');
+};
+
+function editButton(person) {
+  const button = actionButton('Edit', () => openRecordDialog(person));
   button.classList.add('with-icon');
   button.insertAdjacentHTML('afterbegin', '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></svg>');
   return button;
@@ -336,7 +403,7 @@ function renderAttendance() {
   fillTable('#attendanceRows', attendanceList().map(({ person, rec }) => {
     const buttons = [];
     if (isAdmin() && activity.date === dateKey()) buttons.push(actionButton('Record time', () => { toast(record(person).text); render(); }));
-    if (isAdmin() && activity.date <= dateKey()) buttons.push(editTimeButton(person, activity));   // not for future activities
+    if (isAdmin() && activity.date <= dateKey()) buttons.push(editButton(person));   // not for future activities
     return [person.idNo, person.name, rec?.timeIn ?? '', statusOf(rec, activity), buttons];
   }), 5);
 }
@@ -747,7 +814,7 @@ $('#scheduleForm').onsubmit = (event) => {
   Object.assign(item, { title, date, color: elements.color.value }, type === 'event' ? { late: time } : { time, personKey: elements.person.value });
   // Keep existing time-ins in step with a changed date or start time.
   if (type === 'event') db.records.filter(r => r.activityId === item.id)
-    .forEach(r => Object.assign(r, { date, late: r.timeIn > time }));
+    .forEach(r => Object.assign(r, { date, late: r.manual ? r.late : r.timeIn > time }));
   const message = editingId ? 'Changes saved' : 'Added to the schedule';
   pickedDay = date;
   shownMonth = new Date(`${date.slice(0, 7)}-01T00:00`);
@@ -916,6 +983,67 @@ function renderDuty() {
   $('#dutyList').replaceChildren(...(cards.length ? cards
     : [make('p', { className: 'muted', textContent: 'No events yet. Create one in Schedule.' })]));
 }
+
+// ============ 13. TASKS ============
+// One card per active member, listing the tasks given to them.
+function taskCard(p) {
+  const tasks = db.tasks.filter(t => t.personKey === p.key).sort((a, b) => a.date.localeCompare(b.date));
+  const rows = tasks.map(t => {
+    const text = make('div', {}, make('b', { textContent: t.title }),
+      make('small', { className: 'muted', textContent: `Deadline: ${showDate(t.date)}${t.time ? ` ${t.time}` : ''}${t.done ? ' - done' : ''}` }));
+    if (t.priority) text.append(make('span', { className: `priority ${t.priority.toLowerCase()}`, textContent: `${t.priority} priority` }));
+    if (t.description) text.append(make('small', { className: 'task-note', textContent: t.description }));
+    const row = make('li', {}, text);
+    if (isAdmin()) row.append(
+      actionButton(t.done ? 'Undo' : 'Done', () => { t.done = !t.done; save(); render(); }),
+      actionButton('Delete', () => {
+        if (!confirm(`Delete ${t.title}?`)) return;
+        db.tasks = db.tasks.filter(x => x.id !== t.id);
+        save();
+        render();
+      }));
+    return row;
+  });
+  const card = make('div', { className: 'pcard' },
+    make('div', { className: 'pcard-banner' }),
+    avatar(p),
+    make('b', { className: 'pcard-name', textContent: p.name }),
+    make('small', { className: 'muted', textContent: `ID ${p.idNo}` }),
+    rows.length ? make('ul', { className: 'task-list' }, ...rows)
+      : make('p', { className: 'muted task-list', textContent: 'No tasks yet' }));
+  if (isAdmin()) card.append(make('div', { className: 'pcard-actions' },
+    make('button', { type: 'button', className: 'btn wide', textContent: 'Assign tasks', onclick: () => openTaskDialog(p) })));
+  return card;
+}
+
+function renderTasks() {
+  const members = activeMembers();
+  $('#taskCards').replaceChildren(...(members.length ? members.map(taskCard)
+    : [make('p', { className: 'muted', textContent: 'Add members in the People tab first.' })]));
+}
+
+function openTaskDialog(person) {
+  const form = $('#taskForm');
+  form.reset();
+  form.elements.person.value = person.key;
+  form.elements.date.value = dateKey();
+  $('#taskTitle').textContent = `Assign task - ${person.name}`;
+  $('#taskDialog').showModal();
+}
+$('#closeTask').onclick = () => $('#taskDialog').close();
+
+$('#taskForm').onsubmit = (event) => {
+  event.preventDefault();
+  if (!isAdmin()) return;
+  const { person, title, date, priority, description } = Object.fromEntries(new FormData(event.target));
+  if (!title.trim()) return toast('Task is required');
+  if (!description.trim()) return toast('Description is required');
+  db.tasks.push({ id: newId(), title: title.trim(), description: description.trim(), date, time: '', priority, personKey: person, done: false });
+  save();
+  render();
+  $('#taskDialog').close();
+  toast('Task assigned');
+};
 
 // ============ START ============
 if (REQUIRE_LOGIN) showLogin();
