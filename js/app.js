@@ -1,6 +1,6 @@
 // ============ 1. SAVED DATA (kept in this browser only) ============
 const KEY = 'attendance-v1';
-const empty = { users: [], members: [], records: [], activities: [], availability: {}, tasks: [], duties: {} };
+const empty = { users: [], members: [], records: [], activities: [], availability: {}, tasks: [], duties: {}, equipment: [] };
 let db = load();
 let currentUser = null;
 let activityId = '';          // the activity being recorded
@@ -157,6 +157,7 @@ function render() {
   renderAvailability();
   renderDuty();
   renderTasks();
+  renderEquipment();
 }
 
 // ============ 5. ACTIVITIES ============
@@ -424,11 +425,7 @@ function renderMembers() {
     ] : [],
     telegramButton(p),
   ]), 9);
-  renderMembersCards();
 }
-
-const CARDS_PER_PAGE = 16;    // 4 columns x 4 rows
-let membersPage = 0;           // the first page is 0
 
 // Small square button that shows only an icon (the label is read by screen readers and on hover).
 function iconButton(label, path, onClick) {
@@ -491,25 +488,6 @@ function personCard(p, mainButtons) {
   if (mainButtons) { actions.classList.add('at-bottom'); card.append(actions); }
   return card;
 }
-
-function renderMembersCards() {
-  const grid = $('#membersView').value === 'grid';
-  $('#membersTable').hidden = grid;
-  $('#membersGrid').hidden = !grid;
-  const pages = Math.max(1, Math.ceil(db.members.length / CARDS_PER_PAGE));
-  membersPage = Math.min(membersPage, pages - 1);
-  const start = membersPage * CARDS_PER_PAGE;
-  $('#membersCards').replaceChildren(...(db.members.length
-    ? db.members.slice(start, start + CARDS_PER_PAGE).map(p => personCard(p))
-    : [make('p', { className: 'muted', textContent: 'No records yet' })]));
-  $('#membersPager').hidden = pages === 1;     // no need for page buttons with 25 or fewer
-  $('#membersPage').textContent = `Page ${membersPage + 1} of ${pages}`;
-  $('#prevMembers').disabled = membersPage === 0;
-  $('#nextMembers').disabled = membersPage === pages - 1;
-}
-$('#membersView').onchange = renderMembersCards;
-$('#prevMembers').onclick = () => { membersPage--; renderMembersCards(); };
-$('#nextMembers').onclick = () => { membersPage++; renderMembersCards(); };
 
 $('#personForm').onsubmit = async (event) => {
   event.preventDefault();
@@ -1067,6 +1045,75 @@ $('#taskForm').onsubmit = (event) => {
   render();
   $('#taskDialog').close();
   toast(existing ? 'Task saved' : 'Task assigned');
+};
+
+// ============ 14. EQUIPMENTS ============
+// db.equipment looks like [ { id, name, description, quantity, photo } ]
+function equipmentCard(item) {
+  const picture = item.photo
+    ? make('img', { className: 'equipment-photo', src: item.photo, alt: item.name })
+    : make('div', { className: 'equipment-photo', textContent: 'No picture' });
+  const card = make('div', { className: 'pcard' }, picture,
+    make('b', { className: 'pcard-name', textContent: item.name }),
+    make('small', { className: 'muted description', textContent: item.description }),
+    make('div', { className: 'quantity', textContent: `Quantity: ${item.quantity}` }));
+  if (isAdmin()) card.append(make('div', { className: 'pcard-actions' },
+    make('button', { type: 'button', className: 'btn wide', textContent: 'Edit', onclick: () => openEquipmentDialog(item) }),
+    make('button', { type: 'button', className: 'btn wide', textContent: 'Delete', onclick: () => {
+      if (!confirm(`Delete ${item.name}?`)) return;
+      db.equipment = db.equipment.filter(x => x.id !== item.id);
+      save();
+      renderEquipment();
+    } })));
+  return card;
+}
+
+function renderEquipment() {
+  $('#equipmentCards').replaceChildren(...(db.equipment.length ? db.equipment.map(equipmentCard)
+    : [make('p', { className: 'muted', textContent: 'No equipment yet' })]));
+}
+
+let equipmentPhoto = '';       // the picture currently shown in the popup
+
+function showEquipmentPhoto(source = '') {
+  equipmentPhoto = source;
+  const image = $('#equipmentPreview');
+  image.hidden = !source;
+  if (source) image.src = source;
+  $('#equipmentHint').textContent = source ? 'Change picture' : 'Add picture';
+}
+
+// With an item it edits it; without one it adds new equipment.
+function openEquipmentDialog(item) {
+  const form = $('#equipmentForm');
+  form.reset();
+  ['id', 'name', 'quantity', 'description'].forEach(f => form.elements[f].value = item?.[f] ?? '');
+  $('#equipmentTitle').textContent = item ? 'Edit equipment' : 'Add equipment';
+  showEquipmentPhoto(item?.photo);
+  $('#equipmentDialog').showModal();
+}
+$('#addEquipment').onclick = () => openEquipmentDialog();
+
+$('#equipmentForm').elements.photo.onchange = async (event) => {
+  const file = event.target.files[0];
+  if (!file) return;
+  try { showEquipmentPhoto(await shrinkPhoto(file, 400, 300)); }
+  catch { event.target.value = ''; toast('That file is not a readable picture'); }
+};
+
+$('#equipmentForm').onsubmit = (event) => {
+  event.preventDefault();
+  if (!isAdmin()) return;
+  const { id, name, quantity, description } = Object.fromEntries(new FormData(event.target));
+  const fields = { name: name.trim(), description: description.trim(), quantity: Number(quantity), photo: equipmentPhoto };
+  if (!fields.name || !fields.description) return toast('Please fill in every field');
+  const before = db.equipment;
+  db.equipment = id ? before.map(x => x.id === id ? { ...x, ...fields } : x) : [...before, { id: newId(), ...fields }];
+  try { save(); }
+  catch { db.equipment = before; return toast('Browser storage is full. Use fewer pictures.'); }
+  $('#equipmentDialog').close();
+  renderEquipment();
+  toast('Saved');
 };
 
 // ============ CLOSE POPUPS BY PRESSING OUTSIDE ============
