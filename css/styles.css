@@ -33,11 +33,15 @@ input:focus,select:focus{outline:2px solid var(--primary)}
 .btn.small{padding:4px 10px;font-size:.85rem;margin-right:4px}
 
 /* ===== Availability heatmap ===== */
-.calendar{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:10px}
+.calendar{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;}
 .weekday{font-size:.8rem;font-weight:700;color:var(--muted);text-align:center}
 .day{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;min-height:72px;padding:6px;border:1px solid var(--line);background:#fff;color:var(--text);font:inherit;font-size:.8rem;cursor:pointer;overflow:hidden}
 .day span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.day .item{text-decoration:underline}
+.day .item{padding:0 6px}
+input[type=color]{width:36px;height:36px;padding:0;border:0;border-radius:50%;background:none;cursor:pointer;appearance:none;-webkit-appearance:none}
+input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+input[type=color]::-webkit-color-swatch{border:1px solid var(--line);border-radius:50%}
+input[type=color]::-moz-color-swatch{border:1px solid var(--line);border-radius:50%}
 .day.dark{color:#fff}
 .day.picked{outline:3px solid var(--text)}
 

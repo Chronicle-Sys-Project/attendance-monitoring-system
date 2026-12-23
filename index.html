@@ -28,7 +28,7 @@
       <button data-page="people"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 4-7 8-7s8 2 8 7"/></svg>People</button>
       <button data-page="report"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM9 13h7M9 17h7"/></svg>Report</button>
       <p class="nav-group">Task Assignment</p>
-      <button data-page="availability"><svg viewBox="0 0 24 24"><path d="M4 5h16v15H4zM4 10h16M9 10v10M15 10v10M8 3v4M16 3v4"/></svg>Availability</button>
+      <button data-page="availability"><svg viewBox="0 0 24 24"><path d="M4 5h16v15H4zM4 10h16M9 10v10M15 10v10M8 3v4M16 3v4"/></svg>Schedule</button>
       <div class="spacer"></div>
       <small id="whoami" class="muted"></small>
       <button id="logout"><svg viewBox="0 0 24 24"><path d="M10 4H5v16h5M9 12h11M16 8l4 4-4 4"/></svg>Log out</button>
@@ -73,7 +73,7 @@
 
       <!-- AVAILABILITY -->
       <section id="availability" class="page">
-        <h2>Availability</h2>
+        <h2>Schedule</h2>
         <div class="row">
           <button id="prevMonth" class="btn" aria-label="Previous month">&lsaquo;</button>
           <b id="monthName"></b>
@@ -82,7 +82,6 @@
         </div>
         <div class="card">
           <div id="calendar" class="calendar"></div>
-          <p class="muted">Darker days have more people available. Click a day to see who.</p>
         </div>
         <div class="card table-wrap">
           <h3 id="dayTitle"></h3>
@@ -137,6 +136,7 @@
       <label class="inline">Date <input name="date" type="date" required></label>
       <label class="inline">Time <input name="time" type="time" required></label>
       <select name="person" aria-label="Assign to" hidden></select>
+      <label class="inline">Color <input name="color" type="color" value="#067647"></label>
       <button id="scheduleSave" class="btn primary">Add</button>
       <button type="button" id="closeSchedule" class="btn">Close</button>
     </form>

@@ -377,13 +377,19 @@ function renderAvailability() {
     if (free) cell.style.background = `rgba(47, 91, 234, ${0.15 + 0.85 * share})`;
     const text = (value) => Object.assign(document.createElement('span'), { textContent: value });
     // Pressing an event or task opens it, ready to edit or delete.
-    const itemText = (type, item) => Object.assign(text(item.title), { className: 'item', onclick: (e) => {
+    const itemText = (type, item) => {
+      const color = item.color || DEFAULT_COLORS[type];
+      const chip = Object.assign(text(item.title), { className: `item ${type}`, onclick: (e) => {
       e.stopPropagation();
       pickedDay = date;
       renderAvailability();
       $('#scheduleDialog').showModal();
       editSchedule(type, item);
     } });
+      chip.style.background = color;
+      chip.style.color = textColorFor(color);
+      return chip;
+    };
     cell.append(text(String(n)), ...(free ? [text(`${free} free`)] : []),
       ...db.activities.filter(a => a.date === date).map(a => itemText('event', a)),
       ...db.tasks.filter(t => t.date === date).map(t => itemText('task', t)));
@@ -453,6 +459,13 @@ function renderSchedule(members) {
   $('#scheduleRows').closest('table').hidden = items.length === 0;
 }
 
+const DEFAULT_COLORS = { event: '#067647', task: '#b54708' };
+// White text on dark colors, black text on light ones.
+function textColorFor(hex) {
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  return r * 0.299 + g * 0.587 + b * 0.114 > 150 ? '#000' : '#fff';
+}
+
 // Clears the form. With no item being edited it adds a new one on the picked day.
 function resetScheduleForm() {
   const form = $('#scheduleForm');
@@ -461,6 +474,7 @@ function resetScheduleForm() {
   form.elements.type.disabled = false;
   form.elements.type.onchange({ target: form.elements.type });
   form.elements.date.value = pickedDay;
+  form.elements.color.value = DEFAULT_COLORS.event;
   $('#scheduleSave').textContent = 'Add';
 }
 
@@ -475,6 +489,7 @@ function editSchedule(type, item) {
   form.date.value = item.date;
   form.time.value = type === 'event' ? item.late : item.time;
   if (type === 'task') form.person.value = item.personKey;
+  form.color.value = item.color || DEFAULT_COLORS[type];
   $('#scheduleSave').textContent = 'Save';
 }
 
@@ -486,6 +501,7 @@ $('#scheduleForm').elements.type.onchange = (event) => {
   const form = event.target.form.elements;
   form.person.hidden = !task;
   form.time.required = !task;      // an event needs a time: later time-ins count as late
+  if (!editingId) form.color.value = DEFAULT_COLORS[event.target.value];
 };
 
 $('#scheduleForm').onsubmit = (event) => {
@@ -500,7 +516,7 @@ $('#scheduleForm').onsubmit = (event) => {
   const list = type === 'event' ? db.activities : db.tasks;
   const item = list.find(x => x.id === editingId) ?? { id: newId(), done: false };
   if (!list.includes(item)) list.push(item);
-  Object.assign(item, { title, date }, type === 'event' ? { late: time } : { time, personKey: elements.person.value });
+  Object.assign(item, { title, date, color: elements.color.value }, type === 'event' ? { late: time } : { time, personKey: elements.person.value });
   // Keep existing time-ins in step with a changed date or start time.
   if (type === 'event') db.records.filter(r => r.activityId === item.id)
     .forEach(r => Object.assign(r, { date, late: r.timeIn > time }));
