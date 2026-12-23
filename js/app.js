@@ -445,7 +445,8 @@ function statsOf(person) {
   };
 }
 
-function personCard(p) {
+// mainButtons replaces the "Edit profile" button (used by the Tasks tab).
+function personCard(p, mainButtons) {
   const { attendance, done, total, completion } = statsOf(p);
   const stat = (label, value) => make('div', {}, make('small', { textContent: label }), make('b', { textContent: value }));
   const bar = (label, percent) => {
@@ -455,7 +456,8 @@ function personCard(p) {
   };
 
   const actions = make('div', { className: 'pcard-actions' });
-  if (isAdmin()) actions.append(make('button', { type: 'button', className: 'btn wide', textContent: 'Edit profile', onclick: () => openPersonDialog(p) }));
+  if (mainButtons) actions.append(...mainButtons);
+  else if (isAdmin()) actions.append(make('button', { type: 'button', className: 'btn wide', textContent: 'Edit profile', onclick: () => openPersonDialog(p) }));
   if (p.telegram) {
     const chat = telegramButton(p);
     chat.lastChild.remove();                 // keep the icon, drop the "Chat" text
@@ -491,7 +493,7 @@ function renderPeopleCards() {
   peoplePage = Math.min(peoplePage, pages - 1);
   const start = peoplePage * CARDS_PER_PAGE;
   $('#peopleCards').replaceChildren(...(db.people.length
-    ? db.people.slice(start, start + CARDS_PER_PAGE).map(personCard)
+    ? db.people.slice(start, start + CARDS_PER_PAGE).map(p => personCard(p))
     : [make('p', { className: 'muted', textContent: 'No records yet' })]));
   $('#peoplePager').hidden = pages === 1;     // no need for page buttons with 25 or fewer
   $('#peoplePage').textContent = `Page ${peoplePage + 1} of ${pages}`;
@@ -985,13 +987,26 @@ function renderDuty() {
 }
 
 // ============ 13. TASKS ============
-// One card per active member, listing the tasks given to them.
+// One card per active member, with buttons to assign and to view their tasks.
+let viewedKey = '';            // whose tasks are open in the popup
+const tasksOf = (key) => db.tasks.filter(t => t.personKey === key).sort((a, b) => a.date.localeCompare(b.date));
+const priorityTag = (priority) => make('span', { className: `priority ${priority.toLowerCase()}`, textContent: priority });
+
 function taskCard(p) {
-  const tasks = db.tasks.filter(t => t.personKey === p.key).sort((a, b) => a.date.localeCompare(b.date));
-  const rows = tasks.map(t => {
+  const button = (text, onclick) => make('button', { type: 'button', className: 'btn wide', textContent: text, onclick });
+  const buttons = [button('View task', () => { viewedKey = p.key; renderTaskList(); $('#viewTaskDialog').showModal(); })];
+  if (isAdmin()) buttons.unshift(button('Assign task', () => openTaskDialog(p)));
+  return personCard(p, buttons);
+}
+
+function renderTaskList() {
+  const person = db.people.find(p => p.key === viewedKey);
+  if (!person) return;
+  $('#viewTaskTitle').textContent = `Tasks - ${person.name}`;
+  const rows = tasksOf(person.key).map(t => {
     const text = make('div', {}, make('b', { textContent: t.title }),
       make('small', { className: 'muted', textContent: `Deadline: ${showDate(t.date)}${t.time ? ` ${t.time}` : ''}${t.done ? ' - done' : ''}` }));
-    if (t.priority) text.append(make('span', { className: `priority ${t.priority.toLowerCase()}`, textContent: `${t.priority} priority` }));
+    if (t.priority) text.append(priorityTag(t.priority));
     if (t.description) text.append(make('small', { className: 'task-note', textContent: t.description }));
     const row = make('li', {}, text);
     if (isAdmin()) row.append(
@@ -1004,22 +1019,14 @@ function taskCard(p) {
       }));
     return row;
   });
-  const card = make('div', { className: 'pcard' },
-    make('div', { className: 'pcard-banner' }),
-    avatar(p),
-    make('b', { className: 'pcard-name', textContent: p.name }),
-    make('small', { className: 'muted', textContent: `ID ${p.idNo}` }),
-    rows.length ? make('ul', { className: 'task-list' }, ...rows)
-      : make('p', { className: 'muted task-list', textContent: 'No tasks yet' }));
-  if (isAdmin()) card.append(make('div', { className: 'pcard-actions' },
-    make('button', { type: 'button', className: 'btn wide', textContent: 'Assign tasks', onclick: () => openTaskDialog(p) })));
-  return card;
+  $('#viewTaskList').replaceChildren(...(rows.length ? rows : [make('li', { className: 'muted', textContent: 'No tasks yet' })]));
 }
 
 function renderTasks() {
   const members = activeMembers();
   $('#taskCards').replaceChildren(...(members.length ? members.map(taskCard)
     : [make('p', { className: 'muted', textContent: 'Add members in the People tab first.' })]));
+  renderTaskList();
 }
 
 function openTaskDialog(person) {

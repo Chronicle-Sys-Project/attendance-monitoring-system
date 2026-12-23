@@ -207,15 +207,23 @@
       <input type="hidden" name="person">
       <label class="full">Name of task <input name="title" required></label>
       <label>Deadline <input name="date" type="date" required></label>
-      <label>Priority
-        <select name="priority"><option>Low</option><option selected>Medium</option><option>High</option></select>
-      </label>
+      <fieldset><legend>Priority</legend><div class="tag-choice">
+          <label><input type="radio" name="priority" value="Low"><span class="priority low">Low</span></label>
+          <label><input type="radio" name="priority" value="Medium" checked><span class="priority medium">Medium</span></label>
+          <label><input type="radio" name="priority" value="High"><span class="priority high">High</span></label>
+        </div></fieldset>
       <label class="full">Description <textarea name="description" rows="3" required></textarea></label>
       <div class="row full">
         <button type="button" id="closeTask" class="btn">Close</button>
         <button class="btn primary">Assign</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="viewTaskDialog">
+    <h3 id="viewTaskTitle"></h3>
+    <ul id="viewTaskList" class="task-list"></ul>
+    <button type="button" class="btn" onclick="this.closest('dialog').close()">Close</button>
   </dialog>
 
   <dialog id="timeDialog">
