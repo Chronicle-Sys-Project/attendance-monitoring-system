@@ -80,6 +80,14 @@ function actionButton(label, onClick) {
   return button;
 }
 
+// A link styled as a button that opens a chat with the person in a new tab.
+function telegramButton(person) {
+  return Object.assign(document.createElement('a'), {
+    className: 'btn small', textContent: 'Telegram', target: '_blank', rel: 'noopener noreferrer',
+    href: `https://t.me/${encodeURIComponent(person.telegram)}`,
+  });
+}
+
 // ============ 3. LOGIN ============
 const REQUIRE_LOGIN = false; // set to true to bring the login back
 
@@ -246,6 +254,7 @@ function renderPeople() {
     isAdmin() ? [
       actionButton('Edit', () => openPersonDialog(p)),
       actionButton(p.active ? 'Deactivate' : 'Activate', () => { p.active = !p.active; save(); render(); }),
+      ...(p.telegram ? [telegramButton(p)] : []),
     ] : [],
   ]), 8);
 }
@@ -455,6 +464,7 @@ function renderDay(members) {
       if (answer === value) button.classList.add('primary');
       return button;
     }) : [];
+    if (isAdmin() && p.telegram) buttons.push(telegramButton(p));
     return [p.name, answer === true ? 'Available' : answer === false ? 'Not available' : 'No answer', buttons];
   }), 3);
 }
@@ -672,6 +682,8 @@ function exportControls(activity, duties) {
     catch { toast('Export failed'); }
     button.disabled = false;
   });
+  // Download icon, placed before the button's text.
+  button.insertAdjacentHTML('afterbegin', '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>');
   return make('div', { className: 'row controls' }, format, button);
 }
 
