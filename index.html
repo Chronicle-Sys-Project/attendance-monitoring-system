@@ -138,19 +138,27 @@
   </dialog>
 
   <dialog id="personDialog">
-    <h3 id="personTitle"></h3>
+    <header>
+      <h3 id="personTitle"></h3>
+      <button type="button" class="close-x" aria-label="Close" onclick="this.closest('dialog').close()">&times;</button>
+    </header>
     <form id="personForm">
       <input type="hidden" name="key">
-      <label>Institutional email <input name="email" type="email" required></label>
-      <label>School ID <input name="idNo" required></label>
-      <label>First name <input name="firstName" required></label>
-      <label>Last name <input name="lastName" required></label>
-      <label>Church duty <input name="duty" required></label>
+      <label class="photo-box">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 4-7 8-7s8 2 8 7"/></svg>
+        <img id="photoPreview" alt="Chosen photo" hidden>
+        <span id="photoHint">Add 2x2 photo</span>
+        <input name="photo" type="file" accept="image/*">
+      </label>
+      <label>Institutional email <input name="email" type="email" placeholder="e.g. jane.doe@school.edu" required autofocus></label>
+      <label>School ID <input name="idNo" placeholder="e.g. 24-12345-678" required></label>
+      <label>First name <input name="firstName" placeholder="e.g. Jane" required></label>
+      <label>Last name <input name="lastName" placeholder="e.g. Doe" required></label>
+      <label>Church duty <input name="duty" placeholder="e.g. Choir" required></label>
       <label>Telegram <input name="telegram" placeholder="@username" required></label>
-      <label>Photo <input name="photo" type="file" accept="image/*"></label>
       <div class="row">
-        <button class="btn primary">Save</button>
         <button type="button" id="closePerson" class="btn">Cancel</button>
+        <button class="btn primary">Save member</button>
       </div>
     </form>
   </dialog>

@@ -292,8 +292,22 @@ function openPersonDialog(person) {
     form.elements.firstName.value = words.join(' ');
   }
   $('#personTitle').textContent = person ? 'Edit member' : 'Add member';
+  showPhoto(person?.photo);
   $('#personDialog').showModal();
 }
+// Shows the picture inside the square, or the placeholder icon when there is none.
+function showPhoto(source) {
+  const image = $('#photoPreview');
+  image.hidden = !source;
+  if (source) image.src = source;
+  $('#photoHint').textContent = source ? 'Change photo' : 'Add 2x2 photo';
+}
+$('#personForm').elements.photo.onchange = async (event) => {
+  const file = event.target.files[0];
+  if (!file) return;
+  try { showPhoto(await shrinkPhoto(file)); }
+  catch { event.target.value = ''; showPhoto(); toast('That file is not a readable picture'); }
+};
 $('#addPerson').onclick = () => openPersonDialog();
 $('#closePerson').onclick = () => $('#personDialog').close();
 
@@ -613,8 +627,8 @@ let openDutyId = '';          // the event card that is open
 async function shrinkPhoto(file) {
   const image = await createImageBitmap(file);
   const side = Math.min(image.width, image.height);
-  const canvas = Object.assign(document.createElement('canvas'), { width: 160, height: 160 });
-  canvas.getContext('2d').drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, 160, 160);
+  const canvas = Object.assign(document.createElement('canvas'), { width: 300, height: 300 });
+  canvas.getContext('2d').drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, 300, 300);
   return canvas.toDataURL('image/jpeg', 0.8);
 }
 
