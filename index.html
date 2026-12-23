@@ -134,9 +134,10 @@
     <form id="scheduleForm" class="row">
       <select name="type" aria-label="Type"><option value="event">Event</option><option value="task">Task</option></select>
       <input name="title" placeholder="Title" required>
+      <label class="inline">Date <input name="date" type="date" required></label>
       <label class="inline">Time <input name="time" type="time" required></label>
       <select name="person" aria-label="Assign to" hidden></select>
-      <button class="btn primary">Add</button>
+      <button id="scheduleSave" class="btn primary">Add</button>
       <button type="button" id="closeSchedule" class="btn">Close</button>
     </form>
     <table><tbody id="scheduleRows"></tbody></table>

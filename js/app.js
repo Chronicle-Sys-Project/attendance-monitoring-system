@@ -5,6 +5,7 @@ let db = load();
 let currentUser = null;
 let activityId = '';          // the activity being recorded
 let pickedDay = '';           // the day opened on the heatmap
+let editingId = '';           // the scheduled item being edited
 let shownMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 
 function load() {
@@ -374,8 +375,18 @@ function renderAvailability() {
     const cell = document.createElement('button');
     cell.className = `day${date === pickedDay ? ' picked' : ''}${share > 0.5 ? ' dark' : ''}`;
     if (free) cell.style.background = `rgba(47, 91, 234, ${0.15 + 0.85 * share})`;
-    const lines = [String(n), free ? `${free} free` : '', ...[...db.activities, ...db.tasks].filter(item => item.date === date).map(item => item.title)];
-    cell.append(...lines.filter(Boolean).map(text => Object.assign(document.createElement('span'), { textContent: text })));
+    const text = (value) => Object.assign(document.createElement('span'), { textContent: value });
+    // Pressing an event or task opens it, ready to edit or delete.
+    const itemText = (type, item) => Object.assign(text(item.title), { className: 'item', onclick: (e) => {
+      e.stopPropagation();
+      pickedDay = date;
+      renderAvailability();
+      $('#scheduleDialog').showModal();
+      editSchedule(type, item);
+    } });
+    cell.append(text(String(n)), ...(free ? [text(`${free} free`)] : []),
+      ...db.activities.filter(a => a.date === date).map(a => itemText('event', a)),
+      ...db.tasks.filter(t => t.date === date).map(t => itemText('task', t)));
     cell.onclick = () => { pickedDay = date; renderAvailability(); };
     cells.push(cell);
   }
@@ -422,11 +433,13 @@ function renderSchedule(members) {
 
   const events = db.activities.filter(a => a.date === pickedDay).map(a => ['Event', a.title, a.late, 'Whole team', isAdmin() ? [
     actionButton('Attendance', () => { $('#scheduleDialog').close(); openActivity(a.id, 'attendance'); }),
+    actionButton('Edit', () => editSchedule('event', a)),
     actionButton('Delete', () => deleteActivity(a)),
   ] : []]);
   const tasks = db.tasks.filter(t => t.date === pickedDay).map(t => [t.done ? 'Task (done)' : 'Task', t.title, t.time,
     db.people.find(p => p.key === t.personKey)?.name ?? 'Whole team', isAdmin() ? [
       actionButton(t.done ? 'Undo' : 'Done', () => { t.done = !t.done; save(); render(); }),
+      actionButton('Edit', () => editSchedule('task', t)),
       actionButton('Delete', () => {
         if (!confirm(`Delete ${t.title}?`)) return;
         db.tasks = db.tasks.filter(x => x.id !== t.id);
@@ -440,7 +453,32 @@ function renderSchedule(members) {
   $('#scheduleRows').closest('table').hidden = items.length === 0;
 }
 
-$('#openSchedule').onclick = () => $('#scheduleDialog').showModal();
+// Clears the form. With no item being edited it adds a new one on the picked day.
+function resetScheduleForm() {
+  const form = $('#scheduleForm');
+  editingId = '';
+  form.reset();
+  form.elements.type.disabled = false;
+  form.elements.type.onchange({ target: form.elements.type });
+  form.elements.date.value = pickedDay;
+  $('#scheduleSave').textContent = 'Add';
+}
+
+function editSchedule(type, item) {
+  resetScheduleForm();
+  const form = $('#scheduleForm').elements;
+  editingId = item.id;
+  form.type.value = type;
+  form.type.disabled = true;
+  form.type.onchange({ target: form.type });
+  form.title.value = item.title;
+  form.date.value = item.date;
+  form.time.value = type === 'event' ? item.late : item.time;
+  if (type === 'task') form.person.value = item.personKey;
+  $('#scheduleSave').textContent = 'Save';
+}
+
+$('#openSchedule').onclick = () => { resetScheduleForm(); $('#scheduleDialog').showModal(); };
 $('#closeSchedule').onclick = () => $('#scheduleDialog').close();
 
 $('#scheduleForm').elements.type.onchange = (event) => {
@@ -453,15 +491,26 @@ $('#scheduleForm').elements.type.onchange = (event) => {
 $('#scheduleForm').onsubmit = (event) => {
   event.preventDefault();
   if (!isAdmin()) return;
-  const { type, title, time, person } = Object.fromEntries(new FormData(event.target));
-  if (!title.trim()) return toast('Title is required');
-  if (type === 'event') db.activities.push({ id: newId(), title: title.trim(), date: pickedDay, late: time });
-  else db.tasks.push({ id: newId(), title: title.trim(), date: pickedDay, time, personKey: person, done: false });
+  const elements = event.target.elements;
+  const type = elements.type.value;
+  const title = elements.title.value.trim();
+  const date = elements.date.value;
+  const time = elements.time.value;
+  if (!title) return toast('Title is required');
+  const list = type === 'event' ? db.activities : db.tasks;
+  const item = list.find(x => x.id === editingId) ?? { id: newId(), done: false };
+  if (!list.includes(item)) list.push(item);
+  Object.assign(item, { title, date }, type === 'event' ? { late: time } : { time, personKey: elements.person.value });
+  // Keep existing time-ins in step with a changed date or start time.
+  if (type === 'event') db.records.filter(r => r.activityId === item.id)
+    .forEach(r => Object.assign(r, { date, late: r.timeIn > time }));
+  const message = editingId ? 'Changes saved' : 'Added to the schedule';
+  pickedDay = date;
+  shownMonth = new Date(`${date.slice(0, 7)}-01T00:00`);
   save();
-  event.target.elements.title.value = '';
   render();
   $('#scheduleDialog').close();
-  toast('Added to the schedule');
+  toast(message);
 };
 
 // ============ START ============
