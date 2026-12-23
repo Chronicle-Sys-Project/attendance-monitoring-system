@@ -35,15 +35,46 @@ input:focus,select:focus{outline:2px solid var(--primary)}
 /* ===== Availability heatmap ===== */
 .calendar{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;}
 .weekday{font-size:.8rem;font-weight:700;color:var(--muted);text-align:center}
-.day{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;min-height:72px;padding:6px;border:1px solid var(--line);background:#fff;color:var(--text);font:inherit;font-size:.8rem;cursor:pointer;overflow:hidden}
+.day{display:flex;flex-direction:column;align-items:stretch;gap:4px;min-width:0;min-height:108px;padding:8px;border:1px solid var(--line);background:#fff;color:var(--text);font:inherit;font-size:.8rem;text-align:left;cursor:pointer;overflow:hidden;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+.day:hover{transform:translateY(-2px);box-shadow:0 8px 18px #17203318;border-color:#c5ccda}
 .day span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.day .item{padding:0 6px}
+.day .day-num{align-self:flex-start;min-width:24px;height:24px;display:grid;place-items:center;font-weight:600}
+.day.today .day-num{background:var(--primary);color:#fff;border-radius:50%}
+.day .item{flex:none;padding:1px 6px;border-left:3px solid;font-weight:600}
+.day .day-status{margin-top:auto;display:flex;flex-direction:column;gap:6px;overflow:visible}
+.day .day-people{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.day .faces{display:flex;flex:none}
+.day .faces .avatar{width:26px;height:26px;border-radius:50%;border:2px solid #fff;font-size:.6rem;display:grid;place-items:center}
+.day .faces .avatar+.avatar{margin-left:-8px}
+.day .day-count{color:#067647;font-weight:700;font-size:.75rem}
+.day .day-bar{display:flex;height:5px;border-radius:5px;background:var(--line)}
+.day-bar i{display:block;height:100%}
+.day-bar .yes{background:#12b76a}
+.day-bar .no{background:#f04438}
+.day.all-free{background:#ecfdf3;border-color:#abefc6}
+.day.picked{border-color:var(--primary);box-shadow:0 0 0 2px var(--primary)}
+.day.picked .day-status{animation:status-in .3s ease}
+@keyframes status-in{from{opacity:0;transform:translateY(6px)}}
+
+/* Summary under the calendar */
+#daySummary{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}
+.pill{padding:2px 12px;border-radius:20px;font-size:.8rem;font-weight:600}
+.pill.yes{background:#ecfdf3;color:#067647}
+.pill.no{background:#fef3f2;color:#b42318}
+.pill.none{background:#f2f4f7;color:#475467}
+.btn.picked-yes{background:#067647;border-color:#067647;color:#fff}
+.btn.picked-no{background:#b42318;border-color:#b42318;color:#fff}
+
+@media screen and (max-width:720px){
+  .day{min-height:72px;padding:4px}
+  .day .faces,.day .day-count{display:none}
+}
+@media (prefers-reduced-motion:reduce){.day{transition:none}.day:hover{transform:none}.day.picked .day-status{animation:none}}
+
 input[type=color]{width:36px;height:36px;padding:0;border:0;border-radius:0;background:none;cursor:pointer;appearance:none;-webkit-appearance:none}
 input[type=color]::-webkit-color-swatch-wrapper{padding:0}
 input[type=color]::-webkit-color-swatch{border:1px solid var(--line);border-radius:0}
 input[type=color]::-moz-color-swatch{border:1px solid var(--line);border-radius:0}
-.day.dark{color:#fff}
-.day.picked{outline:3px solid var(--text)}
 
 /* ===== Add member and Add equipment popups ===== */
 .form-dialog{width:min(780px,94%);max-height:90vh;padding:0;text-align:left;border-radius:0}
@@ -212,3 +243,12 @@ td .btn{vertical-align:middle}
 .equipment-photo{width:100%;aspect-ratio:4/3;object-fit:cover;background:#f9fafb;display:grid;place-items:center;color:var(--muted)}
 .pcard .description{padding:4px 12px;white-space:pre-wrap}
 .pcard .quantity{margin-top:auto;padding:8px;font-weight:700}
+
+/* ===== Sidebar spacing (8px grid) ===== */
+@media screen and (min-width:721px){
+  .app{grid-template-columns:240px 1fr}
+  .sidebar{padding:24px 16px;gap:4px}
+  .sidebar button{height:40px;padding:0 16px;gap:12px;font-size:15px}
+  .sidebar .brand{margin-bottom:0}
+  .nav-group{padding:24px 16px 8px;font-size:12px;letter-spacing:1.5px;line-height:1.4}
+}

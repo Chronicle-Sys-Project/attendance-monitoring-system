@@ -651,11 +651,11 @@ function renderAvailability() {
   const lastDay = new Date(year, month + 1, 0).getDate();
   for (let n = 1; n <= lastDay; n++) {
     const date = dateKey(new Date(year, month, n));
-    const free = members.filter(p => answerOf(date, p.key) === true).length;
-    const share = members.length ? free / members.length : 0;
+    const free = members.filter(p => answerOf(date, p.key) === true);
+    const busy = members.filter(p => answerOf(date, p.key) === false).length;
     const cell = document.createElement('button');
-    cell.className = `day${date === pickedDay ? ' picked' : ''}${share > 0.5 ? ' dark' : ''}`;
-    if (free) cell.style.background = `rgba(36, 50, 79, ${0.15 + 0.85 * share})`;
+    cell.className = ['day', date === pickedDay && 'picked', date === dateKey() && 'today',
+      members.length && free.length === members.length && 'all-free'].filter(Boolean).join(' ');
     const text = (value) => Object.assign(document.createElement('span'), { textContent: value });
     // Pressing an event or task opens it, ready to edit or delete.
     const itemText = (type, item) => {
@@ -667,13 +667,14 @@ function renderAvailability() {
       $('#scheduleDialog').showModal();
       editSchedule(type, item);
     } });
-      chip.style.background = color;
-      chip.style.color = textColorFor(color);
+      chip.style.background = `${color}1f`;      // "1f" makes a very light tint of the color
+      chip.style.borderLeftColor = color;
       return chip;
     };
-    cell.append(text(String(n)), ...(free ? [text(`${free} free`)] : []),
+    cell.append(make('span', { className: 'day-num', textContent: n }),
       ...db.activities.filter(a => a.date === date).map(a => itemText('event', a)),
-      ...db.tasks.filter(t => t.date === date).map(t => itemText('task', t)));
+      ...db.tasks.filter(t => t.date === date).map(t => itemText('task', t)),
+      ...(free.length || busy ? [dayAvailability(free, busy, members.length)] : []));
     cell.onclick = () => { pickedDay = date; renderAvailability(); };
     cells.push(cell);
   }
@@ -682,16 +683,33 @@ function renderAvailability() {
   renderSchedule(members);
 }
 
+// The bottom of a calendar day: faces of who is free, a count, and a green/red bar.
+function dayAvailability(free, busy, total) {
+  const faces = free.slice(0, 3).map(p => { const face = avatar(p); face.title = p.name; return face; });
+  if (free.length > 3) faces.push(make('span', { className: 'avatar', textContent: `+${free.length - 3}` }));
+  const part = (className, count) => {
+    const piece = make('i', { className });
+    piece.style.width = `${count / total * 100}%`;
+    return piece;
+  };
+  return make('span', { className: 'day-status' },
+    make('span', { className: 'day-people' },
+      make('span', { className: 'faces' }, ...faces),
+      make('span', { className: 'day-count', textContent: free.length === total ? 'All free' : `${free.length}/${total} free` })),
+    make('span', { className: 'day-bar' }, part('yes', free.length), part('no', busy)));
+}
+
 function renderDay(members) {
   $('#dayTitle').textContent = showDay(pickedDay);
   const count = (value) => members.filter(p => answerOf(pickedDay, p.key) === value).length;
-  $('#daySummary').textContent = `Available: ${count(true)}   Not available: ${count(false)}   No answer: ${count(undefined)}`;
+  $('#daySummary').replaceChildren(...[['yes', 'Available', true], ['no', 'Not available', false], ['none', 'No answer', undefined]]
+    .map(([className, label, value]) => make('span', { className: `pill ${className}`, textContent: `${label}: ${count(value)}` })));
   const order = (p) => ({ true: 0, undefined: 1, false: 2 })[answerOf(pickedDay, p.key)];
   fillTable('#dayRows', [...members].sort((a, b) => order(a) - order(b)).map(p => {
     const answer = answerOf(pickedDay, p.key);
     const buttons = isAdmin() ? [['Available', true], ['Not available', false]].map(([label, value]) => {
       const button = actionButton(label, () => setAnswer(pickedDay, p.key, value));
-      if (answer === value) button.classList.add('primary');
+      if (answer === value) button.classList.add(value ? 'picked-yes' : 'picked-no');
       return button;
     }) : [];
     return [p.name, answer === true ? 'Available' : answer === false ? 'Not available' : 'No answer', buttons, telegramButton(p)];
@@ -1006,12 +1024,24 @@ function renderTaskList() {
   ]), 5);
 }
 
+const TASKS_PER_PAGE = 16;     // 4 columns x 4 rows
+let taskPage = 0;              // the first page is 0
+
 function renderTasks() {
   const members = activeMembers();
-  $('#taskCards').replaceChildren(...(members.length ? members.map(taskCard)
+  const pages = Math.max(1, Math.ceil(members.length / TASKS_PER_PAGE));
+  taskPage = Math.min(taskPage, pages - 1);
+  const start = taskPage * TASKS_PER_PAGE;
+  $('#taskCards').replaceChildren(...(members.length ? members.slice(start, start + TASKS_PER_PAGE).map(taskCard)
     : [make('p', { className: 'muted', textContent: 'Add members in the Masterlist tab first.' })]));
+  $('#taskPager').hidden = pages === 1;      // page buttons only when there are more than 16
+  $('#taskPageLabel').textContent = `Page ${taskPage + 1} of ${pages}`;
+  $('#prevTasks').disabled = taskPage === 0;
+  $('#nextTasks').disabled = taskPage === pages - 1;
   renderTaskList();
 }
+$('#prevTasks').onclick = () => { taskPage--; renderTasks(); };
+$('#nextTasks').onclick = () => { taskPage++; renderTasks(); };
 
 // With a task it edits that task; without one it assigns a new task.
 function openTaskDialog(person, task) {
