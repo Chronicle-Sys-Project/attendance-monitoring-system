@@ -623,12 +623,13 @@ $('#timeCancel').onclick = () => $('#timeDialog').close();
 // db.duties looks like { activityId: [ { personKey, role } ] }
 let openDutyId = '';          // the event card that is open
 
-// Makes a small square copy of a photo so it fits in browser storage.
-async function shrinkPhoto(file) {
+// Makes a small copy of a photo (cropped from the center) so it fits in browser storage.
+async function shrinkPhoto(file, width = 300, height = 300) {
   const image = await createImageBitmap(file);
-  const side = Math.min(image.width, image.height);
-  const canvas = Object.assign(document.createElement('canvas'), { width: 300, height: 300 });
-  canvas.getContext('2d').drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, 300, 300);
+  const scale = Math.max(width / image.width, height / image.height);
+  const canvas = Object.assign(document.createElement('canvas'), { width, height });
+  canvas.getContext('2d').drawImage(image, (width - image.width * scale) / 2, (height - image.height * scale) / 2,
+    image.width * scale, image.height * scale);
   return canvas.toDataURL('image/jpeg', 0.8);
 }
 
@@ -660,6 +661,27 @@ function memberCard(activity, duty) {
   return card;
 }
 
+// File type dropdown and export button, shown at the end of an event's header.
+function exportControls(activity, duties) {
+  const format = make('select', { ariaLabel: 'File type' },
+    new Option('PDF', 'pdf'), new Option('PNG image', 'png'), new Option('JPEG image', 'jpeg'));
+  const button = actionButton('Export task assignment', async () => {
+    const rows = duties.map(duty => ({ duty, person: db.people.find(p => p.key === duty.personKey) }));
+    button.disabled = true;
+    try { await exportSheet(activity, rows, format.value); }
+    catch { toast('Export failed'); }
+    button.disabled = false;
+  });
+  return make('div', { className: 'row' }, format, button);
+}
+
+// Venue printed at the top of the exported sheet.
+function sheetDetails(activity) {
+  const venue = make('input', { value: activity.venue ?? '', placeholder: 'e.g. University Hall',
+    onchange: (e) => { activity.venue = e.target.value.trim(); save(); toast('Saved'); } });
+  return make('div', { className: 'row' }, make('label', {}, 'Venue', venue));
+}
+
 // The dropdown and button for adding a member to one event.
 function addMemberRow(activity, duties) {
   const free = activeMembers().filter(p => !duties.some(d => d.personKey === p.key));
@@ -686,10 +708,12 @@ function renderDuty() {
       onclick: () => { openDutyId = open ? '' : activity.id; renderDuty(); } },
       make('b', { textContent: activity.title }),
       make('span', { className: 'muted', textContent: `${new Date(`${activity.date}T00:00`).toDateString()} - ${duties.length} assigned` }));
-    const card = make('div', { className: 'card event-card' }, head);
+    const top = make('div', { className: 'event-top' }, head);
+    if (duties.length) top.append(exportControls(activity, duties));
+    const card = make('div', { className: 'card event-card' }, top);
     card.style.borderLeft = `6px solid ${activity.color || DEFAULT_COLORS.event}`;
     if (open) {
-      if (isAdmin()) card.append(addMemberRow(activity, duties));
+      if (isAdmin()) card.append(sheetDetails(activity), addMemberRow(activity, duties));
       card.append(make('div', { className: 'members' }, ...duties.map(d => memberCard(activity, d))));
     }
     return card;
