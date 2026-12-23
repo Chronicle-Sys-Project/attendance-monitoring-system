@@ -81,11 +81,15 @@ function actionButton(label, onClick) {
 }
 
 // A link styled as a button that opens a chat with the person in a new tab.
+// Shows a dash when the person has no Telegram username.
 function telegramButton(person) {
-  return Object.assign(document.createElement('a'), {
-    className: 'btn small', textContent: 'Telegram', target: '_blank', rel: 'noopener noreferrer',
-    href: `https://t.me/${encodeURIComponent(person.telegram)}`,
+  if (!person.telegram) return '—';
+  const link = Object.assign(document.createElement('a'), {
+    className: 'btn small telegram', textContent: 'Chat', target: '_blank', rel: 'noopener noreferrer',
+    href: `https://t.me/${encodeURIComponent(person.telegram)}`, ariaLabel: `Chat with ${person.name} on Telegram`,
   });
+  link.insertAdjacentHTML('afterbegin', '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4 3 11l6 2 2 6 3-4 5 4zM9 13l12-9"/></svg>');
+  return link;
 }
 
 // ============ 3. LOGIN ============
@@ -250,13 +254,12 @@ $('#search').oninput = renderAttendance;
 // ============ 7. PEOPLE ============
 function renderPeople() {
   fillTable('#peopleRows', db.people.map(p => [
-    avatar(p), p.idNo, p.name, p.email ?? '', p.duty ?? '', p.telegram ? `@${p.telegram}` : '', p.active ? 'Active' : 'Inactive',
+    avatar(p), p.idNo, p.name, p.email ?? '', p.duty ?? '', p.telegram ? `@${p.telegram}` : '', p.active ? 'Active' : 'Inactive', telegramButton(p),
     isAdmin() ? [
       actionButton('Edit', () => openPersonDialog(p)),
       actionButton(p.active ? 'Deactivate' : 'Activate', () => { p.active = !p.active; save(); render(); }),
-      ...(p.telegram ? [telegramButton(p)] : []),
     ] : [],
-  ]), 8);
+  ]), 9);
 }
 
 $('#personForm').onsubmit = async (event) => {
@@ -464,9 +467,8 @@ function renderDay(members) {
       if (answer === value) button.classList.add('primary');
       return button;
     }) : [];
-    if (isAdmin() && p.telegram) buttons.push(telegramButton(p));
-    return [p.name, answer === true ? 'Available' : answer === false ? 'Not available' : 'No answer', buttons];
-  }), 3);
+    return [p.name, answer === true ? 'Available' : answer === false ? 'Not available' : 'No answer', telegramButton(p), buttons];
+  }), 4);
 }
 
 function changeMonth(step) {
