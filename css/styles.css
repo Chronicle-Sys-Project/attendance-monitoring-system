@@ -46,7 +46,7 @@ input[type=color]::-moz-color-swatch{border:1px solid var(--line);border-radius:
 .day.picked{outline:3px solid var(--text)}
 
 /* ===== Add member popup ===== */
-#personDialog{width:min(420px,94%);text-align:left}
+#personDialog{width:min(420px,94%);max-height:90vh;text-align:left}
 #personForm{display:flex;flex-direction:column;gap:12px;margin-top:12px}
 td .avatar{width:40px;height:40px;font-size:.85rem}
 

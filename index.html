@@ -98,7 +98,7 @@
         <h2>People</h2>
         <div class="row admin-only"><button id="addPerson" class="btn primary">Add member</button></div>
         <div class="card table-wrap"><table>
-          <thead><tr><th>Photo</th><th>ID</th><th>Name</th><th>Status</th><th class="admin-only">Actions</th></tr></thead>
+          <thead><tr><th>Photo</th><th>School ID</th><th>Name</th><th>Email</th><th>Church duty</th><th>Telegram</th><th>Status</th><th class="admin-only">Actions</th></tr></thead>
           <tbody id="peopleRows"></tbody>
         </table></div>
       </section>
@@ -141,8 +141,12 @@
     <h3 id="personTitle"></h3>
     <form id="personForm">
       <input type="hidden" name="key">
-      <label>ID number <input name="idNo" required></label>
-      <label>Full name <input name="name" required></label>
+      <label>Institutional email <input name="email" type="email" required></label>
+      <label>School ID <input name="idNo" required></label>
+      <label>First name <input name="firstName" required></label>
+      <label>Last name <input name="lastName" required></label>
+      <label>Church duty <input name="duty" required></label>
+      <label>Telegram <input name="telegram" placeholder="@username" required></label>
       <label>Photo <input name="photo" type="file" accept="image/*"></label>
       <div class="row">
         <button class="btn primary">Save</button>

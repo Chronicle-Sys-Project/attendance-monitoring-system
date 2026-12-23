@@ -242,21 +242,30 @@ $('#search').oninput = renderAttendance;
 // ============ 7. PEOPLE ============
 function renderPeople() {
   fillTable('#peopleRows', db.people.map(p => [
-    avatar(p), p.idNo, p.name, p.active ? 'Active' : 'Inactive',
+    avatar(p), p.idNo, p.name, p.email ?? '', p.duty ?? '', p.telegram ? `@${p.telegram}` : '', p.active ? 'Active' : 'Inactive',
     isAdmin() ? [
       actionButton('Edit', () => openPersonDialog(p)),
       actionButton(p.active ? 'Deactivate' : 'Activate', () => { p.active = !p.active; save(); render(); }),
     ] : [],
-  ]), 5);
+  ]), 8);
 }
 
 $('#personForm').onsubmit = async (event) => {
   event.preventDefault();
   if (!isAdmin()) return;
   const data = Object.fromEntries(new FormData(event.target));
-  const fields = { idNo: data.idNo.trim(), name: data.name.trim() };
-  if (!fields.idNo || !fields.name) return toast('ID number and name are required');
-  if (db.people.some(p => p.idNo === fields.idNo && p.key !== data.key)) return toast('That ID number is already used');
+  const fields = {
+    idNo: data.idNo.trim(),
+    email: data.email.trim().toLowerCase(),
+    firstName: data.firstName.trim(),
+    lastName: data.lastName.trim(),
+    duty: data.duty.trim(),
+    telegram: data.telegram.trim().replace(/^@+/, ''),
+  };
+  if (Object.values(fields).some(value => !value)) return toast('Please fill in every field');
+  fields.name = `${fields.firstName} ${fields.lastName}`;   // used by the other pages
+  if (db.people.some(p => p.idNo === fields.idNo && p.key !== data.key)) return toast('That school ID is already used');
+  if (db.people.some(p => p.email === fields.email && p.key !== data.key)) return toast('That email is already used');
   if (data.photo?.size) {
     try { fields.photo = await shrinkPhoto(data.photo); }
     catch { return toast('That file is not a readable picture'); }
@@ -274,7 +283,14 @@ $('#personForm').onsubmit = async (event) => {
 function openPersonDialog(person) {
   const form = $('#personForm');
   form.reset();
-  ['key', 'idNo', 'name'].forEach(f => form.elements[f].value = person?.[f] ?? '');
+  ['key', 'idNo', 'email', 'firstName', 'lastName', 'duty', 'telegram']
+    .forEach(f => form.elements[f].value = person?.[f] ?? '');
+  // Members saved earlier only have a full name: split it to fill both boxes.
+  if (person && !person.firstName) {
+    const words = person.name.split(' ');
+    form.elements.lastName.value = words.length > 1 ? words.pop() : '';
+    form.elements.firstName.value = words.join(' ');
+  }
   $('#personTitle').textContent = person ? 'Edit member' : 'Add member';
   $('#personDialog').showModal();
 }
