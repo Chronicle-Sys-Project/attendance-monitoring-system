@@ -1,0 +1,270 @@
+function myFunction() {
+  return "Hello World! From NEU-QAS App!"
+}
+
+function checkUser(){
+  // const authorizedUsers = [
+  //   "someone@neu.edu.ph"
+  // ]
+  const userEmail = Session.getActiveUser().getEmail();
+  const url =  `https://script.google.com/a/macros/neu.edu.ph/s/AKfycbxmHb9y3r15JuHdhKLO0Lp-r3jxnFs4sy_6SKTTisdVgwyarW2ysY_kmH2teg41fXXe/exec?email=${userEmail}`
+
+  const response = UrlFetchApp.fetch(url);
+  const jsonString = response.getContentText();
+
+  const data = JSON.parse(jsonString);
+
+  if (data.isAuthorized){
+    console.log(userEmail, ": User is authorized")
+  }else{
+    console.log(userEmail, ": User is unauthorized")
+  }
+
+  return data;
+}
+
+
+
+const attendeeCache = CacheService.getScriptCache();
+
+function clearCache(){
+  try {
+  attendeeCache.removeAll();
+  }
+  catch{
+    console.log("It didn't work buddy")
+  }
+}
+
+function getStudentDetail(studentNumber, surveySheetID, aSheetID){
+  // New Caching Logic
+  // Check cache if student already exist
+  const studentCacheEntry = attendeeCache.get(studentNumber+aSheetID)
+
+  if(studentCacheEntry){
+    console.log("Retreiving from Cache: ", studentNumber);
+    const studentEntry = JSON.parse(studentCacheEntry);
+    const student = processStudent(studentEntry);
+    
+    return student
+  }
+
+  
+  const studentEntry = getStudentDetails(surveySheetID, studentNumber);
+
+  if (!studentEntry){
+    //No such student found? return immediately
+    return undefined;
+  }
+
+  //insert to cache
+  attendeeCache.put(studentNumber+aSheetID, JSON.stringify(studentEntry));
+
+
+  // console.log(studentEntry);
+  const student = processStudent(studentEntry);
+
+  const attendanceSheet = SpreadsheetApp.openById(aSheetID).getActiveSheet();
+  attendanceSheet.appendRow([new Date(), ...Object.values(studentEntry)]);
+  // attendanceSheet.appendRow([new Date(), ])
+  // console.log(student)
+  
+  return student
+}
+
+function processStudent(studentEntry){
+  const student = {
+    id: studentEntry["ID Number"],
+    // imgSrc: getImageBlob(studentEntry["2X2 Picture"]),
+    lastName: studentEntry["Last Name"],
+    firstName: studentEntry["First Name"] + " " + studentEntry["Suffix"],
+    middleName: studentEntry["Middle Name"],
+    college: studentEntry["College"],
+    course: studentEntry["Course"],
+    yLvl: studentEntry["Year Level"]
+  }
+
+  return student;
+}
+
+const listCache = CacheService.getScriptCache();
+
+function getStudentIdIndexWithCache(surveySheetID,sheet, studentNumber){
+  //Cache Logic
+  let studentIndex = 0
+
+  const listFromCache = listCache.get(surveySheetID)
+  if(listFromCache){
+    const index = JSON.parse(listFromCache).indexOf(studentNumber);
+    console.log("Student Number:",studentNumber, "\tIndex:", index)
+
+    studentIndex = index + 1;
+  }
+
+  //attempt list refresh
+  if(studentIndex < 1){
+    const idList = sheet.getRange(1,3,sheet.getLastRow(),1).getValues().map((entry)=>entry[0]);
+    
+    console.log("ID List: \n", idList);
+
+    const index = idList.indexOf(studentNumber);
+    console.log("Student Number:",studentNumber, "\tIndex:", index)
+
+    //if student is still not found in new list -> update list Cache
+    if(index > 0){
+      console.log("updating cache")
+
+      listCache.put(surveySheetID, JSON.stringify(idList), 6000);   
+    }
+
+    return index + 1;
+  }else{
+    return studentIndex;
+  }
+}
+
+function getStudentIdIndex(surveySheetID, sheet, studentNumber){
+  const idList = sheet.getRange(1,3,sheet.getLastRow(),1).getValues().map((entry)=>entry[0]);
+    
+    // console.log("ID List: \n", idList);
+
+    const index = idList.indexOf(studentNumber);
+    console.log("Student Number:",studentNumber, "\tIndex:", index)
+
+
+    //faulty caching logic
+    //if student is still not found in new list -> update list Cache
+    // if(index > 0){
+    //   console.log("updating cache")
+
+    //   try{
+    //     // listCache.put(surveySheetID, JSON.stringify(idList), 6000);
+    //     //this is faulty
+    //   }catch{
+    //     //let's do nothing for now
+    //   }
+      
+    // }
+
+    return index + 1;
+    //will return 0 if student doesn't exist
+}
+
+
+function getStudentDetails(surveySheetID, studentNumber){
+  console.log(surveySheetID)
+  const sheet = SpreadsheetApp.openById(surveySheetID).getSheetByName('Survey Response');
+  const headers = sheet.getRange(1,1,1, sheet.getLastColumn()).getValues()[0];
+  const studentIndex = getStudentIdIndex(surveySheetID, sheet, studentNumber);
+
+  if(studentIndex < 1){
+    console.log("Student not found: index is ",studentIndex);
+    return undefined;
+  }
+
+  const arrayData = sheet.getRange(studentIndex,1,1, sheet.getLastColumn()).getValues()[0];
+  const studentObject = headers.reduce((studentObj, header, index)=>{
+    const cleanKey = header.toString().trim();
+
+    studentObj[cleanKey] = arrayData[index]
+    
+    return studentObj
+  }, {})
+
+  return studentObject;
+}
+
+function getImageBlob(imgLink) {
+  const imgId = imgLink.split("=")[1];
+  const MAX_RETRIES = 2;
+  for (let i = 0; i < MAX_RETRIES; i++) {
+    try {
+      
+      const imageBlob = DriveApp.getFileById(imgId).getBlob(); 
+
+      const blobString = `data:${imageBlob.getContentType()};base64,${Utilities.base64Encode(imageBlob.getBytes())}`;
+      // console.log(blobString);
+      return blobString;
+
+    } catch (e) {
+      // Only retry for generic server errors (the one you saw)
+      if (e.message.includes("server error occurred") && i < MAX_RETRIES - 1) {
+        console.warn(`Attempt ${i + 1} failed with: ${e.message}. Retrying in 5 seconds...`);
+        Utilities.sleep(5000); // Wait 5 seconds before retrying
+      } else {
+        // Re-throw if it's the last attempt or a non-intermittent error (like "File not found")
+        throw e;
+      }
+    }
+  }
+}
+
+
+//Old Crap
+
+  //check if sheet is in the cache
+  
+
+// Old unreliable Caching Logic
+
+//   if(listCache.get(surveySheetUrl)){
+//     console.log("Serving from Cache");
+//     objectArray = JSON.parse(listCache.get(surveySheetUrl))
+//   }else{
+// //Obtain Array of Student Objects From SpreadSheet
+//   // const array = surveySheet.getRange(1,1,surveySheet.getLastRow(), surveySheet.getLastColumn()).getValues();
+//   //start at 3, disregard email and timestamp
+//   const sheet = SpreadsheetApp.openByUrl(surveySheetUrl).getSheetByName('Survey Response')
+//   const array = sheet.getRange(1,3,sheet.getLastRow(), sheet.getLastColumn()).getValues();
+  
+//   //seperate headers and values
+//   const [headers, ...rows] = array;
+//   // console.log(headers, rows)
+
+//   objectArray = rows.map((row)=>{
+//     return headers.reduce((studentObj, header, index)=>{
+//       const cleanKey = header.toString().trim();
+//       if(cleanKey === "2X2 Picture"){
+//         // studentObj[cleanKey] = getImageBlob(row[index].split("=")[1]);
+//         studentObj[cleanKey] = row[index].split("=")[1];
+//       }else{
+//         studentObj[cleanKey] = row[index]
+//       }
+      
+//       return studentObj
+//     }, {})
+//   })
+//   listCache.put(surveySheetUrl, JSON.stringify(objectArray))
+//   }
+
+  
+
+  
+  
+
+  // const sheet = SpreadsheetApp.openByUrl(surveySheetUrl).getSheetByName('Survey Response');
+  // const array = sheet.getRange(1,1,sheet.getLastRow(), sheet.getLastColumn()).getValues();
+  
+
+
+  //seperate headers and values
+  // const [headers, ...rows] = array;
+  // console.log(headers, rows)
+
+  
+  // console.log("Test object using index fetching:\n", testObject);
+
+  // const objectArray = rows.map((row)=>{
+  //   return headers.reduce((studentObj, header, index)=>{
+  //     const cleanKey = header.toString().trim();
+
+  //     studentObj[cleanKey] = row[index]
+      
+  //     return studentObj
+  //   }, {})
+  // })
+  // console.log("Previous Method:\n",objectArray)
+
+  
+
+  // const studentEntry = objectArray.filter((student) => student["ID Number"] === studentNumber)[0];

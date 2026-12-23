@@ -1,0 +1,45 @@
+{
+  "name": "stf-web-prototype",
+  "version": "1.0.0",
+  "description": "Some passion project that will soon made with practical purpose...",
+  "main": "index.js",
+  "directories": {
+    "test": "test"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon backend/server.js",
+    "db:init": "node backend/database/initSchema.js",
+    "db:seed": "node backend/database/runSeed.js",
+    "db:reset": "npm run db:init"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/John-Patrick-Narvasa/STF-WEB-Prototype.git"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "module",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/John-Patrick-Narvasa/STF-WEB-Prototype/issues"
+  },
+  "homepage": "https://github.com/John-Patrick-Narvasa/STF-WEB-Prototype#readme",
+  "dependencies": {
+    "@arcjet/node": "^1.1.0",
+    "@faker-js/faker": "^10.4.0",
+    "@neondatabase/serverless": "^1.0.2",
+    "bcryptjs": "^3.0.3",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "helmet": "^8.1.0",
+    "jsonwebtoken": "^9.0.3",
+    "morgan": "^1.10.1",
+    "pg": "^8.20.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
+  }
+}
