@@ -103,7 +103,6 @@ td .avatar{width:40px;height:40px;font-size:.85rem}
 .wheel{height:150px;width:56px;overflow-y:auto;scroll-snap-type:y mandatory;padding:60px 0;scrollbar-width:none;-webkit-mask-image:linear-gradient(transparent,#000 40%,#000 60%,transparent);mask-image:linear-gradient(transparent,#000 40%,#000 60%,transparent)}
 .wheel::-webkit-scrollbar{display:none}
 .wheel div{height:30px;line-height:30px;scroll-snap-align:center;cursor:pointer;font-size:1.15rem}
-#timeDialog .row{justify-content:center}
 
 /* ===== Duty assignment ===== */
 #dutyList,.event-card{display:flex;flex-direction:column;gap:12px}
@@ -126,18 +125,6 @@ td.empty{text-align:center;color:var(--muted)}
 .login{min-height:100vh;display:grid;place-items:center;padding:16px}
 .login-card{width:min(380px,100%);display:flex;flex-direction:column;gap:14px}
 dialog{margin:auto;border:0;border-radius:0;padding:24px;text-align:center}
-#scheduleDialog{width:min(640px,94%);text-align:left}
-#scheduleDialog .row,#scheduleDialog table{margin-top:12px}
-#recordDialog{width:min(560px,94%);text-align:left}
-#recordForm{margin-top:12px}
-#taskDialog{width:min(560px,94%);text-align:left}
-#taskForm{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
-#taskForm .full{grid-column:1/-1}
-#taskForm input:not([type=radio]){width:100%;height:44px}
-#taskForm .row{justify-content:flex-end}
-@media (max-width:480px){#taskForm{grid-template-columns:1fr}}
-#taskForm label{display:flex;flex-direction:column;gap:4px;font-weight:700;font-size:.9rem}
-#taskForm textarea{font:inherit;font-weight:400;padding:10px;border:1px solid var(--line);resize:vertical}
 .priority{align-self:flex-start;padding:1px 6px;margin:3px 0;font-size:.7rem;font-weight:700}
 .priority.low{background:#dcfce7;color:#166534}
 .priority.medium{background:#fef9c3;color:#854d0e}
@@ -150,8 +137,6 @@ dialog{margin:auto;border:0;border-radius:0;padding:24px;text-align:center}
 .tag-choice .priority{display:block;margin:0;padding:6px 12px;font-size:.8rem;border:2px solid transparent}
 .tag-choice input:checked+.priority{border-color:currentColor}
 .tag-choice input:focus-visible+.priority{outline:2px solid var(--primary)}
-#viewTaskDialog{width:min(820px,96%);text-align:left}
-#viewTaskDialog .table-wrap{margin:12px 0}
 #viewTaskDialog .task-note{white-space:pre-wrap;min-width:160px}
 .task-note{white-space:pre-wrap;overflow-wrap:anywhere}
 .pcard .pcard-actions.at-bottom{margin-top:0}
@@ -252,3 +237,54 @@ td .btn{vertical-align:middle}
   .sidebar .brand{margin-bottom:0}
   .nav-group{padding:24px 16px 8px;font-size:12px;letter-spacing:1.5px;line-height:1.4}
 }
+
+/* ===== Popups: header on top, aligned fields, buttons at the bottom ===== */
+dialog.sheet{width:min(520px,94%);max-height:90vh;padding:0;text-align:left;box-shadow:0 20px 50px #17203340}
+dialog.sheet[open]{animation:sheet-in .22s ease}
+@keyframes sheet-in{from{opacity:0;transform:translateY(12px) scale(.98)}}
+.sheet header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 24px;border-bottom:1px solid var(--line)}
+.sheet-body{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:20px 24px}
+.sheet-body .full{grid-column:1/-1}
+.sheet-body label,.sheet-body legend{font-size:.85rem;font-weight:600;color:#344054}
+.sheet-body label{gap:6px;min-width:0}
+.sheet-body input:not([type=radio]),.sheet-body select,.sheet-body .time-btn{width:100%;min-width:0;height:44px;background-color:#f9fafb;font:inherit;font-size:.95rem;font-weight:400}
+.sheet-body .time-btn{text-align:left;padding:0 12px}
+.sheet-body input[type=color]{padding:4px;border:1px solid var(--line)}
+.sheet-body input[type=color]::-webkit-color-swatch{border:0}
+.sheet-body textarea{font:inherit;font-weight:400;padding:10px 12px;border:1px solid var(--line);background:#f9fafb;resize:vertical}
+.sheet-body fieldset{border:0;min-width:0}
+.sheet-body .tag-choice{margin-top:6px}
+.sheet-body .tag-choice label{display:block;position:relative;cursor:pointer}
+.sheet-body .assign:has(select[hidden]){display:none}
+.sheet-foot{grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px;padding:14px 24px;border-top:1px solid var(--line);background:#f9fafb}
+.sheet-body .sheet-foot{margin:4px -24px -20px}
+.sheet-foot .btn{min-width:96px;height:40px}
+.sheet-foot .btn.danger{margin-right:auto;color:#b42318;border-color:#fecdca}
+
+/* List of what is already scheduled on that day */
+.agenda{display:block;border-top:1px solid var(--line);padding:16px 24px 20px}
+.agenda caption{display:block;text-align:left;font-size:.85rem;font-weight:700;margin-bottom:8px}
+.agenda tbody,.agenda td{display:block}
+.agenda tr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:12px;border:1px solid var(--line);margin-bottom:8px}
+.agenda td{padding:0;border:0;white-space:normal}
+.agenda td:nth-child(1){grid-row:span 2;align-self:start;padding:2px 8px;background:#eef1f7;font-size:.75rem;font-weight:700}
+.agenda td:nth-child(2){font-weight:700;overflow-wrap:anywhere}
+.agenda td:nth-child(4){grid-column:2/-1;color:var(--muted);font-size:.85rem}
+.agenda td:nth-child(5){grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;margin-top:8px}
+.agenda td:nth-child(5):empty{display:none}
+
+#viewTaskDialog{width:min(820px,96%)}
+#viewTaskDialog .table-wrap{padding:8px 24px 16px}
+#viewTaskDialog .task-note{min-width:160px}
+dialog.sheet#timeDialog{width:min(340px,94%)}
+#timeDialog .wheels{margin:20px 0}
+
+@media (max-width:480px){.sheet-body{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){dialog.sheet[open]{animation:none}}
+
+/* ===== Buttons: same height, text centered, even side spacing ===== */
+.btn,.form-dialog form .btn,.sheet-foot .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:40px;padding:0 16px;line-height:1;white-space:nowrap;vertical-align:middle}
+.btn.small,td .btn,.agenda .btn{height:32px;padding:0 12px;font-size:.85rem}
+.controls .btn{height:44px}
+.pcard-actions .btn{padding:0 8px}
+.sheet-body .time-btn{justify-content:flex-start;height:44px;padding:0 12px}

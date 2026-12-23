@@ -121,7 +121,7 @@
       <!-- MASTERLIST -->
       <section id="members" class="page">
         <h2>Masterlist</h2>
-        <div class="row controls">
+        <div class="row">
           <button id="addPerson" class="btn primary admin-only">Add member</button>
         </div>
         <div id="membersTable" class="card table-wrap"><table>
@@ -149,19 +149,24 @@
     </main>
   </div>
 
-  <dialog id="scheduleDialog">
-    <h3 id="scheduleTitle"></h3>
-    <form id="scheduleForm" class="row">
-      <select name="type" aria-label="Type"><option value="event">Event</option><option value="task">Task</option></select>
-      <input name="title" placeholder="Title" required>
-      <label class="inline">Date <input name="date" type="date" required></label>
-      <label class="inline">Time <input name="time" type="hidden"><button type="button" class="btn time-btn" data-time="time">Set time</button></label>
-      <select name="person" aria-label="Assign to" hidden></select>
-      <label class="inline">Color <input name="color" type="color" value="#067647"></label>
-      <button id="scheduleSave" class="btn primary">Add</button>
-      <button type="button" id="closeSchedule" class="btn">Close</button>
+  <dialog id="scheduleDialog" class="sheet">
+    <header>
+      <h3 id="scheduleTitle"></h3>
+      <button type="button" class="close-x" aria-label="Close" onclick="this.closest('dialog').close()">&times;</button>
+    </header>
+    <form id="scheduleForm" class="sheet-body">
+      <label>Type <select name="type"><option value="event">Event</option><option value="task">Task</option></select></label>
+      <label>Title <input name="title" placeholder="e.g. Seminar" required></label>
+      <label>Date <input name="date" type="date" required></label>
+      <label>Time <input name="time" type="hidden"><button type="button" class="btn time-btn" data-time="time">Set time</button></label>
+      <label class="full assign">Assign to <select name="person" hidden></select></label>
+      <label class="full">Color <input name="color" type="color" value="#067647"></label>
+      <div class="sheet-foot">
+        <button type="button" id="closeSchedule" class="btn">Close</button>
+        <button id="scheduleSave" class="btn primary">Add</button>
+      </div>
     </form>
-    <table><tbody id="scheduleRows"></tbody></table>
+    <table class="agenda"><caption>Scheduled on this day</caption><tbody id="scheduleRows"></tbody></table>
   </dialog>
 
   <dialog id="personDialog" class="form-dialog">
@@ -213,23 +218,31 @@
     </form>
   </dialog>
 
-  <dialog id="recordDialog">
-    <h3 id="recordTitle"></h3>
-    <form id="recordForm" class="row">
-      <select name="person" aria-label="Member"></select>
-      <label class="inline">Time <input name="time" type="hidden"><button type="button" id="recordTime" class="btn time-btn">Set time</button></label>
-      <select name="status" aria-label="Status">
+  <dialog id="recordDialog" class="sheet">
+    <header>
+      <h3 id="recordTitle"></h3>
+      <button type="button" class="close-x" aria-label="Close" onclick="this.closest('dialog').close()">&times;</button>
+    </header>
+    <form id="recordForm" class="sheet-body">
+      <label class="full">Member <select name="person"></select></label>
+      <label>Time <input name="time" type="hidden"><button type="button" id="recordTime" class="btn time-btn">Set time</button></label>
+      <label>Status <select name="status">
         <option value="ontime">On time</option><option value="late">Late</option><option value="absent">Absent</option>
-      </select>
-      <button class="btn primary">Save</button>
-      <button type="button" id="recordDelete" class="btn">Delete</button>
-      <button type="button" id="recordClose" class="btn">Close</button>
+      </select></label>
+      <div class="sheet-foot">
+        <button type="button" id="recordDelete" class="btn danger">Delete</button>
+        <button type="button" id="recordClose" class="btn">Close</button>
+        <button class="btn primary">Save</button>
+      </div>
     </form>
   </dialog>
 
-  <dialog id="taskDialog">
-    <h3 id="taskTitle"></h3>
-    <form id="taskForm">
+  <dialog id="taskDialog" class="sheet">
+    <header>
+      <h3 id="taskTitle"></h3>
+      <button type="button" class="close-x" aria-label="Close" onclick="this.closest('dialog').close()">&times;</button>
+    </header>
+    <form id="taskForm" class="sheet-body">
       <input type="hidden" name="person">
       <input type="hidden" name="id">
       <label class="full">Name of task <input name="title" required></label>
@@ -240,33 +253,41 @@
           <label><input type="radio" name="priority" value="High"><span class="priority high">High</span></label>
         </div></fieldset>
       <label class="full">Description <textarea name="description" rows="3" required></textarea></label>
-      <div class="row full">
+      <div class="sheet-foot">
         <button type="button" id="closeTask" class="btn">Close</button>
         <button id="taskSave" class="btn primary">Assign</button>
       </div>
     </form>
   </dialog>
 
-  <dialog id="viewTaskDialog">
-    <h3 id="viewTaskTitle"></h3>
+  <dialog id="viewTaskDialog" class="sheet">
+    <header>
+      <h3 id="viewTaskTitle"></h3>
+      <button type="button" class="close-x" aria-label="Close" onclick="this.closest('dialog').close()">&times;</button>
+    </header>
     <div class="table-wrap"><table>
       <thead><tr><th>Task</th><th>Deadline</th><th>Priority</th><th>Description</th><th class="admin-only">Actions</th></tr></thead>
       <tbody id="viewTaskRows"></tbody>
     </table></div>
-    <button type="button" class="btn" onclick="this.closest('dialog').close()">Close</button>
+    <div class="sheet-foot">
+      <button type="button" class="btn" onclick="this.closest('dialog').close()">Close</button>
+    </div>
   </dialog>
 
-  <dialog id="timeDialog">
-    <h3>Set time</h3>
+  <dialog id="timeDialog" class="sheet">
+    <header>
+      <h3>Set time</h3>
+      <button type="button" class="close-x" aria-label="Close" onclick="this.closest('dialog').close()">&times;</button>
+    </header>
     <div class="wheels">
       <div class="wheel" id="hourWheel" tabindex="0" aria-label="Hour"></div>
       <b>:</b>
       <div class="wheel" id="minuteWheel" tabindex="0" aria-label="Minute"></div>
       <div class="wheel" id="periodWheel" tabindex="0" aria-label="AM or PM"></div>
     </div>
-    <div class="row">
-      <button type="button" id="timeSet" class="btn primary">Set</button>
+    <div class="sheet-foot">
       <button type="button" id="timeCancel" class="btn">Cancel</button>
+      <button type="button" id="timeSet" class="btn primary">Set</button>
     </div>
   </dialog>
 
