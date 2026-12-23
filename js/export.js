@@ -101,17 +101,26 @@ function drawLines(ctx, lines, x, y, width) {
   });
 }
 
+// '13:05' -> '1:05PM'
+function clockLabel(time) {
+  const [hour, minute] = time.split(':').map(Number);
+  return `${hour % 12 || 12}:${String(minute).padStart(2, '0')}${hour < 12 ? 'AM' : 'PM'}`;
+}
+
 // Returns one canvas for each page.
 async function drawSheet(activity, rows) {
   const measure = document.createElement('canvas').getContext('2d');
   const date = new Date(`${activity.date}T00:00`);
-  const [hour, minute] = (activity.late || '00:00').split(':').map(Number);
   const when = `${showDate(activity.date)} | `
     + `${date.toLocaleDateString('en-US', { weekday: 'long' }).toUpperCase()} | `
-    + `${hour % 12 || 12}:${String(minute).padStart(2, '0')}${hour < 12 ? 'AM' : 'PM'}`
+    + clockLabel(activity.late || '00:00')
     + (activity.venue ? ` @ ${activity.venue}` : '');
 
-  fitColumns(measure, rows, [activity.title, when]);
+  const times = [['CALL TIME', activity.callTime], ['ALL-IN', activity.allIn]]
+    .filter(([, time]) => time).map(([label, time]) => `${label}: ${clockLabel(time)}`).join(' | ');
+  const headings = [activity.title, when, ...(times ? [times] : [])];
+  const headingHeight = 87 + (times ? 20 : 0);
+  fitColumns(measure, rows, headings);
   const prepared = [];
   for (const { person, duty } of rows) {
     const cells = rowCells(measure, person, duty);
@@ -122,7 +131,7 @@ async function drawSheet(activity, rows) {
 
   // Decide which rows go on which page.
   const pages = [[]];
-  let used = MARGIN + 87;                  // headings on the first page
+  let used = MARGIN + headingHeight;                  // headings on the first page
   for (const row of prepared) {
     if (used + row.height > PAGE_H - MARGIN && pages.at(-1).length) { pages.push([]); used = MARGIN; }
     pages.at(-1).push(row);
@@ -132,7 +141,7 @@ async function drawSheet(activity, rows) {
   return pages.map((pageRows, pageNumber) => {
     let y = MARGIN;
     const left = (PAGE_W - TABLE_W) / 2;       // keeps the table centered
-    const height = Math.max(PAGE_H, pageRows.reduce((sum, r) => sum + r.height, 0) + MARGIN * 2 + (pageNumber ? 0 : 87));
+    const height = Math.max(PAGE_H, pageRows.reduce((sum, r) => sum + r.height, 0) + MARGIN * 2 + (pageNumber ? 0 : headingHeight));
     const canvas = Object.assign(document.createElement('canvas'), { width: PAGE_W * SCALE, height: height * SCALE });
     const ctx = canvas.getContext('2d');
     ctx.scale(SCALE, SCALE);
@@ -145,7 +154,7 @@ async function drawSheet(activity, rows) {
       centered(ctx, 'SPECIAL TASK FORCE-NEW ERA UNIVERSITY', y + 8, 'bold');
       centered(ctx, 'Applied Education in Various Media', y + 20, 'bold');
       y += 28;
-      for (const text of [activity.title, when, null]) {
+      for (const text of [...headings, null]) {
         const h = text === null ? 19 : 20;
         if (text !== null) {
           box(ctx, left, y, TABLE_W, h, '#ccc');

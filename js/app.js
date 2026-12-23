@@ -867,11 +867,14 @@ function exportControls(activity, duties) {
   return make('div', { className: 'row controls' }, format, button);
 }
 
-// Venue printed at the top of the exported sheet.
+// Venue and times printed at the top of the exported sheet.
 function sheetDetails(activity) {
-  const venue = make('input', { value: activity.venue ?? '', placeholder: 'e.g. University Hall',
-    onchange: (e) => { activity.venue = e.target.value.trim(); save(); toast('Saved'); } });
-  return make('div', { className: 'row' }, make('label', {}, 'Venue', venue));
+  const field = (label, key, props) => make('label', {}, label, make('input', { ...props, value: activity[key] ?? '',
+    onchange: (e) => { activity[key] = e.target.value.trim(); save(); toast('Saved'); } }));
+  return make('div', { className: 'row' },
+    field('Venue', 'venue', { placeholder: 'e.g. University Hall' }),
+    field('Call time', 'callTime', { type: 'time' }),
+    field('All-in', 'allIn', { type: 'time' }));
 }
 
 // The dropdown and button for adding a member to one event.
