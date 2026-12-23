@@ -132,8 +132,6 @@ function renderDashboard() {
   $('#statLate').textContent = records.filter(r => r.late).length;
   $('#statAbsent').textContent = active.filter(p => !findRecord(p.key, today)).length;
   $('#lateTime').value = db.lateTime;
-  const recent = [...records].sort((a, b) => b.timeIn.localeCompare(a.timeIn)).slice(0, 8);
-  fillTable('#recentRows', recent.map(r => [db.people.find(p => p.key === r.personKey)?.name ?? '-', r.timeIn, statusOf(r)]), 3);
 }
 $('#lateTime').onchange = (event) => {
   if (!isAdmin() || !event.target.value) return;
