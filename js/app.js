@@ -27,6 +27,10 @@ const $ = (selector) => document.querySelector(selector);
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('');
 const pad = (n) => String(n).padStart(2, '0');
 const dateKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+// Dates are saved as YYYY-MM-DD (so they sort correctly) and shown as MM-DD-YYYY.
+const showDate = (key) => { const [year, month, day] = key.split('-'); return `${month}-${day}-${year}`; };
+// Same, with the weekday in front: "Tue 12-01-2026".
+const showDay = (key) => `${new Date(`${key}T00:00`).toLocaleDateString('en-US', { weekday: 'short' })} ${showDate(key)}`;
 const clock = (d = new Date()) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const isAdmin = () => currentUser?.role === 'admin';
 const findRecord = (personKey, id) => db.records.find(r => r.personKey === personKey && r.activityId === id);
@@ -161,7 +165,7 @@ function countsOf(activity) {
 }
 
 function deleteActivity(a) {
-  if (!confirm(`Delete ${a.title} (${a.date}) and its records?`)) return;
+  if (!confirm(`Delete ${a.title} (${showDate(a.date)}) and its records?`)) return;
   db.activities = db.activities.filter(x => x.id !== a.id);
   db.records = db.records.filter(r => r.activityId !== a.id);
   delete db.duties[a.id];
@@ -183,11 +187,11 @@ function renderActivities() {
     if (isAdmin()) buttons.push(actionButton('Delete', () => deleteActivity(a)));
     const actions = document.createElement('span');
     actions.append(...buttons);
-    return [a.title, a.date, present, late, absent, actions];
+    return [a.title, showDate(a.date), present, late, absent, actions];
   }), 6);
 
   $('#activitySelect').replaceChildren(new Option('Choose an activity', ''),
-    ...newestFirst.map(a => new Option(`${a.title} (${a.date})`, a.id)));
+    ...newestFirst.map(a => new Option(`${a.title} (${showDate(a.date)})`, a.id)));
   $('#activitySelect').value = activityId;
 }
 
@@ -244,7 +248,7 @@ function showSuggestions() {
     option.type = 'button';                                // so clicking it does not submit the form
     option.setAttribute('role', 'option');
     option.append(Object.assign(document.createElement('b'), { textContent: item.title }),
-      Object.assign(document.createElement('small'), { textContent: `${item.type} · ${item.date}` }));
+      Object.assign(document.createElement('small'), { textContent: `${item.type} · ${showDate(item.date)}` }));
     option.onclick = () => pickSuggestion(item);
     return option;
   }));
@@ -269,21 +273,35 @@ nameInput.onkeydown = (event) => {
 
 // ============ 6. ATTENDANCE ============
 // Returns a message describing what happened.
-function record(person, action) {
+function record(person) {
   const activity = currentActivity();
   const now = new Date();
   if (!activity || activity.date !== dateKey(now)) return { ok: false, text: 'Open an activity dated today first' };
-  const existing = findRecord(person.key, activity.id);
-  if (action === 'in') {
-    if (existing) return { ok: false, text: `${person.name} already timed in` };
-    db.records.push({ personKey: person.key, activityId: activity.id, date: activity.date, timeIn: clock(now), timeOut: '', late: clock(now) > activity.late, stamp: now.getTime() });
-  } else {
-    if (!existing) return { ok: false, text: `${person.name} has not timed in yet` };
-    if (existing.timeOut) return { ok: false, text: `${person.name} already timed out` };
-    existing.timeOut = clock(now);
-  }
+  if (findRecord(person.key, activity.id)) return { ok: false, text: `${person.name} is already recorded` };
+  db.records.push({ personKey: person.key, activityId: activity.id, date: activity.date, timeIn: clock(now), late: clock(now) > activity.late, stamp: now.getTime() });
   save();
-  return { ok: true, text: `${person.name}: time ${action} at ${clock(now)}` };
+  return { ok: true, text: `${person.name}: recorded at ${clock(now)}` };
+}
+
+// Opens the time picker to correct a time, or to add one that was missed.
+function editTimeButton(person, activity) {
+  const button = actionButton('Edit time', () => {
+    const current = findRecord(person.key, activity.id);
+    openTimePicker(current?.timeIn || activity.late, (time) => {
+      let rec = findRecord(person.key, activity.id);
+      if (!rec) {
+        rec = { personKey: person.key, activityId: activity.id, date: activity.date, stamp: Date.now() };
+        db.records.push(rec);
+      }
+      Object.assign(rec, { timeIn: time, late: time > activity.late });
+      save();
+      render();
+      toast(`${person.name}: time set to ${time}`);
+    });
+  });
+  button.classList.add('with-icon');
+  button.insertAdjacentHTML('afterbegin', '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></svg>');
+  return button;
 }
 
 // The rows shown on screen are also the rows that get exported.
@@ -302,11 +320,11 @@ function renderAttendance() {
     $('#counts').textContent = `Present: ${present}   Late: ${late}   Absent: ${absent}`;
   } else $('#counts').textContent = 'Choose an activity to see its attendance.';
   fillTable('#attendanceRows', attendanceList().map(({ person, rec }) => {
-    const buttons = activity.date === dateKey() && isAdmin()
-      ? ['in', 'out'].map(a => actionButton(`Time ${a}`, () => { toast(record(person, a).text); render(); }))
-      : [];
-    return [person.idNo, person.name, rec?.timeIn ?? '', rec?.timeOut ?? '', statusOf(rec, activity), buttons];
-  }), 6);
+    const buttons = [];
+    if (isAdmin() && activity.date === dateKey()) buttons.push(actionButton('Record time', () => { toast(record(person).text); render(); }));
+    if (isAdmin() && activity.date <= dateKey()) buttons.push(editTimeButton(person, activity));   // not for future activities
+    return [person.idNo, person.name, rec?.timeIn ?? '', statusOf(rec, activity), buttons];
+  }), 5);
 }
 $('#activitySelect').onchange = (event) => { activityId = event.target.value; render(); };
 $('#search').oninput = renderAttendance;
@@ -484,10 +502,10 @@ function reportData() {
 function reportTable() {
   const data = reportData();
   const one = data[0]?.one ?? db.activities.find(a => a.id === $('#reportSelect').value);
-  const title = [currentUser?.team, one ? `${one.title} (${one.date})` : 'All activities'].filter(Boolean).join(' - ');
-  const header = one ? ['ID', 'Name', 'Time in', 'Time out', 'Status'] : ['ID', 'Name', 'Present', 'Late', 'Absent'];
+  const title = [currentUser?.team, one ? `${one.title} (${showDate(one.date)})` : 'All activities'].filter(Boolean).join(' - ');
+  const header = one ? ['ID', 'Name', 'Time', 'Status'] : ['ID', 'Name', 'Present', 'Late', 'Absent'];
   const rows = data.map(({ person, rec, present, late, absent }) => one
-    ? [person.idNo, person.name, rec?.timeIn ?? '', rec?.timeOut ?? '', statusOf(rec, one)]
+    ? [person.idNo, person.name, rec?.timeIn ?? '', statusOf(rec, one)]
     : [person.idNo, person.name, present, late, absent]);
   return { title, header, rows, date: one?.date ?? dateKey() };
 }
@@ -495,7 +513,7 @@ function reportTable() {
 function renderReport() {
   const chosen = $('#reportSelect').value;
   $('#reportSelect').replaceChildren(new Option('All activities (totals)', ''),
-    ...[...db.activities].sort((a, b) => b.date.localeCompare(a.date)).map(a => new Option(`${a.title} (${a.date})`, a.id)));
+    ...[...db.activities].sort((a, b) => b.date.localeCompare(a.date)).map(a => new Option(`${a.title} (${showDate(a.date)})`, a.id)));
   $('#reportSelect').value = db.activities.some(a => a.id === chosen) ? chosen : '';
   const { title, header, rows } = reportTable();
   $('#reportTitle').textContent = title;
@@ -519,7 +537,7 @@ $('#exportBtn').onclick = () => {
   const { title, header, rows, date } = reportTable();
   if (rows.length === 0) return toast('Nothing to export yet');
   const format = $('#formatSelect').value;
-  const name = `attendance-${date}`;
+  const name = `attendance-${showDate(date)}`;
 
   if (format === 'pdf') {
     // Opens the print window: choose "Save as PDF" there.
@@ -597,7 +615,7 @@ function renderAvailability() {
 }
 
 function renderDay(members) {
-  $('#dayTitle').textContent = new Date(`${pickedDay}T00:00`).toDateString();
+  $('#dayTitle').textContent = showDay(pickedDay);
   const count = (value) => members.filter(p => answerOf(pickedDay, p.key) === value).length;
   $('#daySummary').textContent = `Available: ${count(true)}   Not available: ${count(false)}   No answer: ${count(undefined)}`;
   const order = (p) => ({ true: 0, undefined: 1, false: 2 })[answerOf(pickedDay, p.key)];
@@ -649,7 +667,7 @@ function renderSchedule(members) {
       }),
     ] : []]);
   const items = [...events, ...tasks].sort((a, b) => a[2].localeCompare(b[2]));
-  $('#scheduleTitle').textContent = `Create schedule - ${new Date(`${pickedDay}T00:00`).toDateString()}`;
+  $('#scheduleTitle').textContent = `Create schedule - ${showDay(pickedDay)}`;
   fillTable('#scheduleRows', items, 5);
   $('#scheduleRows').closest('table').hidden = items.length === 0;
 }
@@ -728,7 +746,7 @@ $('#scheduleForm').onsubmit = (event) => {
 // ============ 11. SCROLL TIME PICKER ============
 const WHEEL_ITEM = 30;        // height of one row, same as in the CSS
 const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
-let timeInput = null;         // the hidden input being edited
+let onTimeSet = null;         // what to do with the time once "Set" is pressed
 
 // Shows "HH:MM" (24-hour) on the button as "9:00 am".
 function setTime(input, value) {
@@ -757,17 +775,22 @@ buildWheel('#minuteWheel', range(0, 59).map(pad));
 buildWheel('#periodWheel', ['am', 'pm']);
 const wheelIndex = (selector) => Math.round($(selector).scrollTop / WHEEL_ITEM);
 
-document.querySelectorAll('[data-time]').forEach(button => button.onclick = () => {
-  timeInput = button.previousElementSibling;
-  const [h, m] = (timeInput.value || '09:00').split(':').map(Number);
+// Opens the picker on a starting time ("HH:MM") and hands the chosen time to done().
+function openTimePicker(value, done) {
+  onTimeSet = done;
+  const [h, m] = (value || '09:00').split(':').map(Number);
   $('#timeDialog').showModal();   // must be open before it can scroll
   $('#hourWheel').scrollTop = ((h % 12 || 12) - 1) * WHEEL_ITEM;
   $('#minuteWheel').scrollTop = m * WHEEL_ITEM;
   $('#periodWheel').scrollTop = (h < 12 ? 0 : 1) * WHEEL_ITEM;
+}
+document.querySelectorAll('[data-time]').forEach(button => button.onclick = () => {
+  const input = button.previousElementSibling;
+  openTimePicker(input.value, (time) => setTime(input, time));
 });
 $('#timeSet').onclick = () => {
   const hour = (wheelIndex('#hourWheel') + 1) % 12 + wheelIndex('#periodWheel') * 12;
-  setTime(timeInput, `${pad(hour)}:${pad(wheelIndex('#minuteWheel'))}`);
+  onTimeSet(`${pad(hour)}:${pad(wheelIndex('#minuteWheel'))}`);
   $('#timeDialog').close();
 };
 $('#timeCancel').onclick = () => $('#timeDialog').close();
@@ -862,7 +885,7 @@ function renderDuty() {
     const head = make('button', { className: 'event-head', ariaExpanded: String(open),
       onclick: () => { openDutyId = open ? '' : activity.id; renderDuty(); } },
       make('b', { textContent: activity.title }),
-      make('span', { className: 'muted', textContent: `${new Date(`${activity.date}T00:00`).toDateString()} - ${duties.length} assigned` }));
+      make('span', { className: 'muted', textContent: `${showDay(activity.date)} - ${duties.length} assigned` }));
     const top = make('div', { className: 'event-top' }, head);
     if (duties.length) top.append(exportControls(activity, duties));
     const card = make('div', { className: 'card event-card' }, top);

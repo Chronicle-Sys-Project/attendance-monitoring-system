@@ -106,7 +106,7 @@ async function drawSheet(activity, rows) {
   const measure = document.createElement('canvas').getContext('2d');
   const date = new Date(`${activity.date}T00:00`);
   const [hour, minute] = (activity.late || '00:00').split(':').map(Number);
-  const when = `${date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })} | `
+  const when = `${showDate(activity.date)} | `
     + `${date.toLocaleDateString('en-US', { weekday: 'long' }).toUpperCase()} | `
     + `${hour % 12 || 12}:${String(minute).padStart(2, '0')}${hour < 12 ? 'AM' : 'PM'}`
     + (activity.venue ? ` @ ${activity.venue}` : '');
@@ -224,7 +224,7 @@ function saveBlob(blob, name) {
 // format is 'pdf', 'png' or 'jpeg'.
 async function exportSheet(activity, rows, format) {
   const pages = await drawSheet(activity, rows);
-  const name = `task-assignment-${activity.date}-${activity.title.replace(/[^\p{L}\p{N}]+/gu, '-')}`;
+  const name = `task-assignment-${showDate(activity.date)}-${activity.title.replace(/[^\p{L}\p{N}]+/gu, '-')}`;
   if (format === 'pdf') return saveBlob(makePdf(pages), `${name}.pdf`);
   // Pictures: join all pages into one tall image.
   const whole = Object.assign(document.createElement('canvas'), {
