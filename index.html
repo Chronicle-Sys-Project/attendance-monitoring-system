@@ -40,7 +40,10 @@
       <section id="activities" class="page">
         <h2>Activities</h2>
         <form id="activityForm" class="card row admin-only">
-          <input name="title" placeholder="Activity name" required>
+          <div class="suggest">
+            <input id="activityName" name="title" placeholder="Activity name" autocomplete="off" required>
+            <div id="suggestList" class="suggest-list" role="listbox" hidden></div>
+          </div>
           <input name="date" type="date" aria-label="Date" required>
           <label class="inline">Late after <input name="late" type="hidden"><button type="button" class="btn time-btn" data-time="late">Set time</button></label>
           <button class="btn primary">Add activity</button>
@@ -81,7 +84,7 @@
           <h3 id="dayTitle"></h3>
           <p id="daySummary" class="muted"></p>
           <table>
-            <thead><tr><th>Name</th><th>Availability</th><th>Contact</th><th class="admin-only">Mark</th></tr></thead>
+            <thead><tr><th>Name</th><th>Availability</th><th class="admin-only">Mark</th><th>Contact</th></tr></thead>
             <tbody id="dayRows"></tbody>
           </table>
         </div>
@@ -96,11 +99,24 @@
       <!-- PEOPLE -->
       <section id="people" class="page">
         <h2>People</h2>
-        <div class="row admin-only"><button id="addPerson" class="btn primary">Add member</button></div>
-        <div class="card table-wrap"><table>
-          <thead><tr><th>Photo</th><th>School ID</th><th>Name</th><th>Email</th><th>Church duty</th><th>Telegram</th><th>Status</th><th>Contact</th><th class="admin-only">Actions</th></tr></thead>
+        <div class="row controls">
+          <button id="addPerson" class="btn primary admin-only">Add member</button>
+          <select id="peopleView" aria-label="View">
+            <option value="table">Table view</option><option value="grid">Card view</option>
+          </select>
+        </div>
+        <div id="peopleTable" class="card table-wrap"><table>
+          <thead><tr><th>Photo</th><th>School ID</th><th>Name</th><th>Email</th><th>Church duty</th><th>Telegram</th><th>Status</th><th class="admin-only">Actions</th><th>Contact</th></tr></thead>
           <tbody id="peopleRows"></tbody>
         </table></div>
+        <div id="peopleGrid" hidden>
+          <div id="peopleCards" class="people-grid"></div>
+          <div id="peoplePager" class="row pager">
+            <button type="button" id="prevPeople" class="btn">Previous</button>
+            <span id="peoplePage" class="muted"></span>
+            <button type="button" id="nextPeople" class="btn">Next</button>
+          </div>
+        </div>
       </section>
 
       <!-- REPORT -->
@@ -150,12 +166,12 @@
         <span id="photoHint">Add 2x2 photo</span>
         <input name="photo" type="file" accept="image/*">
       </label>
-      <label>Institutional email <input name="email" type="email" placeholder="e.g. jane.doe@school.edu" required autofocus></label>
-      <label>School ID <input name="idNo" placeholder="e.g. 24-12345-678" required></label>
-      <label>First name <input name="firstName" placeholder="e.g. Jane" required></label>
-      <label>Last name <input name="lastName" placeholder="e.g. Doe" required></label>
-      <label>Church duty <input name="duty" placeholder="e.g. Choir" required></label>
-      <label>Telegram <input name="telegram" placeholder="@username" required></label>
+      <label>Institutional email <input name="email" type="email" required autofocus></label>
+      <label>School ID <input name="idNo" required></label>
+      <label>First name <input name="firstName" required></label>
+      <label>Last name <input name="lastName" required></label>
+      <label>Church duty <input name="duty" required></label>
+      <label>Telegram <input name="telegram" required></label>
       <div class="row">
         <button type="button" id="closePerson" class="btn">Cancel</button>
         <button class="btn primary">Save member</button>

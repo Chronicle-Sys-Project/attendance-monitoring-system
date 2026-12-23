@@ -207,6 +207,65 @@ $('#activityForm').onsubmit = (event) => {
   toast('Activity added');
 };
 
+// Suggestions under "Activity name", taken from the events and tasks in Schedule.
+const nameInput = $('#activityName');
+const suggestList = $('#suggestList');
+let highlighted = -1;       // which suggestion the arrow keys are on
+
+function suggestionsFor(typed) {
+  const items = [
+    ...db.activities.map(a => ({ type: 'Event', title: a.title, date: a.date, time: a.late })),
+    ...db.tasks.map(t => ({ type: 'Task', title: t.title, date: t.date, time: t.time })),
+  ].sort((a, b) => b.date.localeCompare(a.date));          // newest first
+  const seen = new Set();
+  return items.filter(item => {
+    const name = item.title.toLowerCase();
+    if (!name.includes(typed.trim().toLowerCase()) || seen.has(name)) return false;
+    seen.add(name);                                        // show each name only once
+    return true;
+  }).slice(0, 6);
+}
+
+const closeSuggestions = () => { suggestList.hidden = true; highlighted = -1; };
+
+// Fills the name and time. The date is left for you to choose.
+function pickSuggestion(item) {
+  nameInput.value = item.title;
+  if (item.time) setTime($('#activityForm').elements.late, item.time);
+  closeSuggestions();
+}
+
+function showSuggestions() {
+  const items = suggestionsFor(nameInput.value);
+  highlighted = -1;
+  suggestList.replaceChildren(...items.map(item => {
+    const option = document.createElement('button');
+    option.type = 'button';                                // so clicking it does not submit the form
+    option.setAttribute('role', 'option');
+    option.append(Object.assign(document.createElement('b'), { textContent: item.title }),
+      Object.assign(document.createElement('small'), { textContent: `${item.type} · ${item.date}` }));
+    option.onclick = () => pickSuggestion(item);
+    return option;
+  }));
+  suggestList.hidden = items.length === 0;
+}
+
+nameInput.oninput = showSuggestions;
+nameInput.onfocus = showSuggestions;
+nameInput.onblur = closeSuggestions;
+suggestList.onmousedown = (event) => event.preventDefault();   // keeps the box focused while clicking
+nameInput.onkeydown = (event) => {
+  const options = [...suggestList.children];
+  if (suggestList.hidden) return;
+  if (event.key === 'Escape') return closeSuggestions();
+  if (event.key === 'Enter' && highlighted >= 0) { event.preventDefault(); return options[highlighted].click(); }
+  const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+  if (!step) return;
+  event.preventDefault();
+  highlighted = highlighted < 0 && step < 0 ? options.length - 1 : (highlighted + step + options.length) % options.length;
+  options.forEach((option, i) => option.classList.toggle('on', i === highlighted));
+};
+
 // ============ 6. ATTENDANCE ============
 // Returns a message describing what happened.
 function record(person, action) {
@@ -254,13 +313,94 @@ $('#search').oninput = renderAttendance;
 // ============ 7. PEOPLE ============
 function renderPeople() {
   fillTable('#peopleRows', db.people.map(p => [
-    avatar(p), p.idNo, p.name, p.email ?? '', p.duty ?? '', p.telegram ? `@${p.telegram}` : '', p.active ? 'Active' : 'Inactive', telegramButton(p),
+    avatar(p), p.idNo, p.name, p.email ?? '', p.duty ?? '', p.telegram ? `@${p.telegram}` : '', p.active ? 'Active' : 'Inactive',
     isAdmin() ? [
       actionButton('Edit', () => openPersonDialog(p)),
-      actionButton(p.active ? 'Deactivate' : 'Activate', () => { p.active = !p.active; save(); render(); }),
     ] : [],
+    telegramButton(p),
   ]), 9);
+  renderPeopleCards();
 }
+
+const CARDS_PER_PAGE = 16;    // 4 columns x 4 rows
+let peoplePage = 0;           // the first page is 0
+
+// Small square button that shows only an icon (the label is read by screen readers and on hover).
+function iconButton(label, path, onClick) {
+  const button = make('button', { type: 'button', className: 'btn icon-btn', title: label, ariaLabel: label, onclick: onClick });
+  button.innerHTML = `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
+  return button;
+}
+
+// Numbers shown on a member's card.
+function statsOf(person) {
+  const past = db.activities.filter(a => a.date <= dateKey());
+  const attended = past.filter(a => findRecord(person.key, a.id)).length;
+  const tasks = db.tasks.filter(t => t.personKey === person.key);    // "Whole team" tasks are not counted
+  const done = tasks.filter(t => t.done).length;
+  return {
+    attendance: past.length ? Math.round(attended / past.length * 100) : null,
+    done, total: tasks.length,
+    completion: tasks.length ? Math.round(done / tasks.length * 100) : null,
+  };
+}
+
+function personCard(p) {
+  const { attendance, done, total, completion } = statsOf(p);
+  const stat = (label, value) => make('div', {}, make('small', { textContent: label }), make('b', { textContent: value }));
+  const bar = (label, percent) => {
+    const fill = make('i');
+    fill.style.width = `${percent ?? 0}%`;
+    return make('div', {}, make('span', { textContent: label }), make('div', { className: 'bar' }, fill));
+  };
+
+  const actions = make('div', { className: 'pcard-actions' });
+  if (isAdmin()) actions.append(make('button', { type: 'button', className: 'btn wide', textContent: 'Edit profile', onclick: () => openPersonDialog(p) }));
+  if (p.telegram) {
+    const chat = telegramButton(p);
+    chat.lastChild.remove();                 // keep the icon, drop the "Chat" text
+    chat.className = 'btn icon-btn telegram';
+    chat.title = 'Chat on Telegram';
+    actions.append(chat);
+  }
+  if (p.email) actions.append(iconButton('Copy email', 'M9 4h6v3H9zM9 5H6v16h12V5h-3', () =>
+    navigator.clipboard.writeText(p.email).then(() => toast('Email copied'), () => toast('Could not copy'))));
+
+  return make('div', { className: 'pcard' },
+    make('div', { className: 'pcard-banner' },
+      make('span', { className: `badge${p.active ? '' : ' off'}`, textContent: p.active ? 'Active' : 'Inactive' })),
+    avatar(p),
+    make('b', { className: 'pcard-name', textContent: p.name }),
+    make('small', { className: 'muted', textContent: p.idNo }),
+    make('div', { className: 'pcard-stats' },
+      stat('Attend', attendance === null ? '—' : `${attendance}%`),
+      stat('Tasks', total ? `${done}/${total}` : '—'),
+      stat('Duty', p.duty || '—')),
+    actions,
+    make('div', { className: 'pcard-bars' },
+      make('h4', { textContent: 'Performance' }),
+      bar('Attendance', attendance),
+      bar('Task completion', completion)));
+}
+
+function renderPeopleCards() {
+  const grid = $('#peopleView').value === 'grid';
+  $('#peopleTable').hidden = grid;
+  $('#peopleGrid').hidden = !grid;
+  const pages = Math.max(1, Math.ceil(db.people.length / CARDS_PER_PAGE));
+  peoplePage = Math.min(peoplePage, pages - 1);
+  const start = peoplePage * CARDS_PER_PAGE;
+  $('#peopleCards').replaceChildren(...(db.people.length
+    ? db.people.slice(start, start + CARDS_PER_PAGE).map(personCard)
+    : [make('p', { className: 'muted', textContent: 'No records yet' })]));
+  $('#peoplePager').hidden = pages === 1;     // no need for page buttons with 25 or fewer
+  $('#peoplePage').textContent = `Page ${peoplePage + 1} of ${pages}`;
+  $('#prevPeople').disabled = peoplePage === 0;
+  $('#nextPeople').disabled = peoplePage === pages - 1;
+}
+$('#peopleView').onchange = renderPeopleCards;
+$('#prevPeople').onclick = () => { peoplePage--; renderPeopleCards(); };
+$('#nextPeople').onclick = () => { peoplePage++; renderPeopleCards(); };
 
 $('#personForm').onsubmit = async (event) => {
   event.preventDefault();
@@ -428,7 +568,7 @@ function renderAvailability() {
     const share = members.length ? free / members.length : 0;
     const cell = document.createElement('button');
     cell.className = `day${date === pickedDay ? ' picked' : ''}${share > 0.5 ? ' dark' : ''}`;
-    if (free) cell.style.background = `rgba(47, 91, 234, ${0.15 + 0.85 * share})`;
+    if (free) cell.style.background = `rgba(36, 50, 79, ${0.15 + 0.85 * share})`;
     const text = (value) => Object.assign(document.createElement('span'), { textContent: value });
     // Pressing an event or task opens it, ready to edit or delete.
     const itemText = (type, item) => {
@@ -467,7 +607,7 @@ function renderDay(members) {
       if (answer === value) button.classList.add('primary');
       return button;
     }) : [];
-    return [p.name, answer === true ? 'Available' : answer === false ? 'Not available' : 'No answer', telegramButton(p), buttons];
+    return [p.name, answer === true ? 'Available' : answer === false ? 'Not available' : 'No answer', buttons, telegramButton(p)];
   }), 4);
 }
 
