@@ -1,0 +1,32 @@
+meta {
+  name: Sync QR Scan (Duplicate Idempotency)
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{BASE_URL}}/api/qr/sync
+  body: json
+  auth: none
+}
+
+headers {
+  x-sync-signature: {{SYNC_HMAC_TEST}}
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "syncIdempotencyKey": "scan-uuid-0001",
+    "eventCode": "GA-2026-01",
+    "qrTokenRaw": "opaque-signed-token-sample",
+    "scannedAt": "2026-12-18T04:00:00Z"
+  }
+}
+
+tests {
+  test("Duplicate sync returns 200 without double insertion", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().deduplicated).to.equal(true);
+  });
+}

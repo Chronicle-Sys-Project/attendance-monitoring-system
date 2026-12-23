@@ -1,0 +1,6 @@
+.env
+node_modules
+commands.txt
+requirements.txt
+sketches
+guide.md

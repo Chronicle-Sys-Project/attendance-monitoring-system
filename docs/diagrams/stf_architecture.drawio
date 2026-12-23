@@ -1,0 +1,52 @@
+<mxfile host="app.diagrams.net" modified="2026-12-18T04:13:00.000Z" agent="AI-Preparation-Kit" version="24.0.0" type="device">
+  <diagram id="stf-system-arch" name="Full STF System Architecture">
+    <mxGraphModel dx="1300" dy="850" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1280" pageHeight="860" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="Project 2: Full STF System — Modular Architecture &amp; QR-Sheets Bridge" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=16;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="30" y="20" width="760" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="ui" value="Next.js App Router UI&#xa;• QR Check-In &amp; Profiling&#xa;• Event Archives&#xa;• Groups &amp; GE Grading&#xa;• Admin Audit &amp; Rights" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F0FDFA;strokeColor=#0F766E;fontColor=#0F172A;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="40" y="90" width="220" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="actions" value="Server Actions + Zod&#xa;• Auth &amp; Role Guard&#xa;• Input Validation" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#475569;fontColor=#0F172A;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="310" y="105" width="180" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="services" value="Service Layer&#xa;• QRAttendanceService&#xa;• ProfilingEmailService&#xa;• GEGradingService&#xa;• ArchiveAuditService" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#0F766E;fontColor=#0F172A;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="540" y="90" width="200" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="supabase" value="Supabase PostgreSQL&#xa;• 3NF OLTP Tables&#xa;• Row-Level Security (RLS)&#xa;• Audit Triggers &amp; Soft Delete&#xa;• Reporting SQL Views" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;fillColor=#FFFFFF;strokeColor=#0F172A;fontColor=#0F172A;fontSize=11;align=left;spacingLeft=12;" vertex="1" parent="1">
+          <mxGeometry x="810" y="75" width="220" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="sheets" value="Google Sheets QR Buffer&#xa;Field Kiosk / Forms Scans&#xa;(scan_uuid, qr_token)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#B45309;fontColor=#0F172A;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="310" y="270" width="200" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="syncapi" value="/api/qr/sync Webhook&#xa;HMAC + Idempotency Check&#xa;(Verified via Bruno .bru)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EEF2FF;strokeColor=#4338CA;fontColor=#0F172A;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="560" y="270" width="210" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="email" value="QR Email Service&#xa;Issues Opaque Multi-Purpose&#xa;QR Codes to Students" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#475569;fontColor=#0F172A;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="820" y="270" width="210" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" edge="1" parent="1" source="ui" target="actions" style="edgeStyle=orthogonalEdgeStyle;html=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" edge="1" parent="1" source="actions" target="services" style="edgeStyle=orthogonalEdgeStyle;html=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" edge="1" parent="1" source="services" target="supabase" style="edgeStyle=orthogonalEdgeStyle;html=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" value="POST Batch" edge="1" parent="1" source="sheets" target="syncapi" style="edgeStyle=orthogonalEdgeStyle;html=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" edge="1" parent="1" source="syncapi" target="services" style="edgeStyle=orthogonalEdgeStyle;html=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" edge="1" parent="1" source="services" target="email" style="edgeStyle=orthogonalEdgeStyle;html=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
