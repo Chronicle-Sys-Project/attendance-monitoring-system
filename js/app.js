@@ -164,6 +164,20 @@ function countsOf(activity) {
   };
 }
 
+// What percent of the members on the masterlist (People tab) went to this activity.
+function summaryOf(activity) {
+  const total = membersOf(activity).length;
+  const { present } = countsOf(activity);
+  if (activity.date > dateKey()) return 'Upcoming';
+  if (!total) return '—';
+  const percent = Math.round(present / total * 100);
+  const fill = make('i');
+  fill.style.width = `${percent}%`;
+  return make('div', { className: 'summary' },
+    make('b', { textContent: `${percent}% attended` }),
+    make('div', { className: 'bar' }, fill));
+}
+
 function deleteActivity(a) {
   if (!confirm(`Delete ${a.title} (${showDate(a.date)}) and its records?`)) return;
   db.activities = db.activities.filter(x => x.id !== a.id);
@@ -187,8 +201,8 @@ function renderActivities() {
     if (isAdmin()) buttons.push(actionButton('Delete', () => deleteActivity(a)));
     const actions = document.createElement('span');
     actions.append(...buttons);
-    return [a.title, showDate(a.date), present, late, absent, actions];
-  }), 6);
+    return [a.title, showDate(a.date), present, late, absent, actions, summaryOf(a)];
+  }), 7);
 
   $('#activitySelect').replaceChildren(new Option('Choose an activity', ''),
     ...newestFirst.map(a => new Option(`${a.title} (${showDate(a.date)})`, a.id)));
