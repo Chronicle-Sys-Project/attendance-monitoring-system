@@ -10,19 +10,26 @@
 
   <!-- LOGIN, SIGN UP and WAITING FOR APPROVAL -->
   <main id="login" class="login" hidden>
-    <form id="loginForm" class="card login-card">
+    <form id="loginForm" class="card login-card" novalidate>
       <h1>Attendance Monitoring</h1>
       <p id="loginHint" class="muted"></p>
-      <label id="nameField" hidden>Your name <input name="name" autocomplete="name"></label>
-      <label>Email <input name="email" type="email" required autocomplete="username"></label>
-      <label>Password
-        <span class="password-box">
-          <input id="password" name="password" type="password" required minlength="6" autocomplete="current-password" aria-label="Password">
-          <button type="button" id="togglePassword" class="eye"></button>
-        </span>
+      <label id="nameField" hidden><span id="nameLabel">Your name</span>
+        <input id="name" name="name" autocomplete="name" aria-labelledby="nameLabel" aria-describedby="nameError">
       </label>
+      <small id="nameError" class="field-error" role="alert" hidden></small>
+      <label><span id="emailLabel">Email</span>
+        <input id="email" name="email" type="email" autocomplete="username" aria-labelledby="emailLabel" aria-describedby="emailError">
+      </label>
+      <small id="emailError" class="field-error" role="alert" hidden></small>
+      <label><span id="passwordLabel">Password</span>
+        <input id="password" name="password" type="password" autocomplete="current-password" aria-labelledby="passwordLabel" aria-describedby="passwordError">
+      </label>
+      <small id="passwordError" class="field-error" role="alert" hidden></small>
+      <small id="passwordRule" class="muted" hidden>Use at least 6 characters.</small>
+      <label class="show-pass"><input type="checkbox" id="showPassword"> Show password</label>
+      <p id="formError" class="field-error" role="alert" hidden></p>
       <button id="loginBtn" class="btn primary">Log in</button>
-      <button type="button" id="switchMode" class="link-btn">Create an account</button>
+      <button type="button" id="switchMode" class="link-btn">New here? Register</button>
     </form>
     <div id="pending" class="card login-card" hidden>
       <h1>Waiting for approval</h1>

@@ -430,9 +430,14 @@ html{scrollbar-gutter:stable}            /* stops pages shifting when a scrollba
 /* Login card: title and message are centered (the input labels stay on the left) */
 .login-card h1,.login-card > p{text-align:center}
 .login-card h1{font-size:1.5rem;line-height:1.3}
-/* ===== Show / hide password ===== */
-.password-box{position:relative;display:block}
-.password-box input{width:100%;padding-right:46px}
-.password-box input::-ms-reveal{display:none}   /* hides Edge's own eye, so there are not two */
-.eye{position:absolute;top:0;bottom:0;right:0;width:44px;display:grid;place-items:center;border:0;background:none;color:var(--muted);cursor:pointer}
-.eye svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+/* ===== Show password checkbox ===== */
+.login-card .show-pass{display:flex;flex-direction:row;align-items:center;gap:8px;cursor:pointer}
+.show-pass input{width:16px;height:16px;margin:0;accent-color:var(--primary)}
+
+/* ===== Login field messages ===== */
+.login-card [hidden]{display:none}
+.field-error{color:#b42318;font-size:.85rem;margin:-8px 0 0}
+.login-card input[aria-invalid="true"]{border-color:#b42318}
+#passwordRule{margin-top:-8px}
+#passwordRule.met{color:#067647}
+#passwordRule.met::before{content:"✓ "}

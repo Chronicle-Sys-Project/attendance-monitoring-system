@@ -111,28 +111,55 @@ function telegramButton(person) {
 // ============ 3. LOGIN ============
 let signingUp = false;        // false = "Log in" form, true = "Create account" form
 
-// Eye button: shows or hides what was typed in the password box.
-const EYE = '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>';
+// Checkbox: shows or hides what was typed in the password box.
 function showPassword(show) {
   $('#password').type = show ? 'text' : 'password';
-  const button = $('#togglePassword');
-  // Open eye = click to see it. Crossed-out eye = click to hide it.
-  button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${EYE}${show ? '<path d="M4 4l16 16"/>' : ''}</svg>`;
-  button.title = show ? 'Hide password' : 'Show password';
-  button.ariaLabel = button.title;
+  $('#showPassword').checked = show;
 }
-$('#togglePassword').onclick = () => showPassword($('#password').type === 'password');
+$('#showPassword').onchange = (event) => showPassword(event.target.checked);
+
+// ---- Checking the fields. Each rule returns a message, or '' when the value is fine. ----
+const RULES = {
+  name: (value) => !signingUp || value.trim() ? '' : 'Enter your name.',
+  email: (value) => !value.trim() ? 'Enter your email.' : $('#email').validity.typeMismatch ? 'Enter a full email, like name@school.edu.' : '',
+  password: (value) => !value ? 'Enter your password.' : value.length < 6 ? `Passwords have at least 6 characters. You typed ${value.length}.` : '',
+};
+
+function showError(id, message) {
+  const box = $(`#${id}`);
+  box.textContent = message;
+  box.hidden = !message;
+}
+
+function checkField(key) {
+  const message = RULES[key]($(`#${key}`).value);
+  showError(`${key}Error`, message);
+  $(`#${key}`).ariaInvalid = String(!!message);
+  return !message;
+}
+
+Object.keys(RULES).forEach(key => {
+  const input = $(`#${key}`);
+  input.onblur = () => { if (!$('#login').hidden) checkField(key); };                  // check when leaving the box
+  input.oninput = () => { showError('formError', ''); if (input.ariaInvalid === 'true') checkField(key); };
+});
+$('#password').addEventListener('input', () => $('#passwordRule').classList.toggle('met', $('#password').value.length >= 6));
 
 function setMode(signup) {
   showPassword(false);        // always start hidden
   signingUp = signup;
   $('#nameField').hidden = !signup;
-  $('#loginForm').elements.name.required = signup;
-  $('#loginForm').elements.password.autocomplete = signup ? 'new-password' : 'current-password';
-  $('#loginHint').textContent = signup ? 'Create an account. A leader must approve it before you can use it.' : 'Log in to continue.';
-  $('#loginBtn').textContent = signup ? 'Create account' : 'Log in';
-  $('#switchMode').textContent = signup ? 'I already have an account' : 'Create an account';
+  $('#passwordRule').hidden = !signup;      // the rule only matters when choosing a password
+  $('#password').autocomplete = signup ? 'new-password' : 'current-password';
+  $('#loginHint').textContent = signup ? 'Register, then a leader approves your account.' : 'Log in to continue.';
+  $('#loginBtn').textContent = signup ? 'Register my account' : 'Log in to attendance';
+  $('#switchMode').textContent = signup ? 'Already registered? Log in' : 'New here? Register';
+  Object.keys(RULES).forEach(key => { showError(`${key}Error`, ''); $(`#${key}`).ariaInvalid = 'false'; });
+  showError('formError', '');
 }
+
+// Puts the cursor in the first box so you can start typing right away.
+const focusFirst = () => $(signingUp ? '#name' : '#email').focus();
 
 // Shows one of the screens: the login form, or "waiting for approval".
 function showLogin(waitingFor) {
@@ -144,6 +171,7 @@ function showLogin(waitingFor) {
   $('#pendingEmail').textContent = waitingFor ?? '';
   $('#login').hidden = false;
   $('#app').hidden = true;
+  if (!waitingFor) focusFirst();
 }
 
 // Called after logging in: only people on the "leaders" list get into the app.
@@ -166,22 +194,39 @@ async function attempt(step) {
   }
 }
 
-$('#loginForm').onsubmit = (event) => {
+$('#loginForm').onsubmit = async (event) => {
   event.preventDefault();
-  const { name, email, password } = Object.fromEntries(new FormData(event.target));
+  const invalid = Object.keys(RULES).filter(key => !checkField(key));
+  if (invalid.length) return $(`#${invalid[0]}`).focus();
+
+  const { name = '', email, password } = Object.fromEntries(new FormData(event.target));
   const button = $('#loginBtn');
   button.disabled = true;
-  attempt(async () => {
+  showError('formError', '');
+  try {       // on failure, what was typed stays in the boxes
     const { data, error } = signingUp
       ? await supa.auth.signUp({ email, password, options: { data: { name: name.trim() } } })
       : await supa.auth.signInWithPassword({ email, password });
     if (error) throw error;
     if (!data.session) return toast('Check your email to confirm your account');
     await openApp(data.user);
-  }).finally(() => { button.disabled = false; });
+  } catch (error) {
+    console.error(error);
+    showError('formError', error.message === 'Invalid login credentials'
+      ? 'That email and password do not match. Check both and try again.'
+      : error.message || 'Could not reach the database');
+  } finally {
+    button.disabled = false;
+  }
 };
 
-$('#switchMode').onclick = () => setMode(!signingUp);
+// Keeps the cursor where it is, so no error pops up and moves the link while you click it.
+$('#switchMode').onmousedown = (event) => event.preventDefault();
+$('#switchMode').onclick = () => {
+  document.activeElement.blur();      // leave the box first, so setMode can clear the message it causes
+  setMode(!signingUp);
+  focusFirst();
+};
 
 function enter(user) {
   currentUser = user;
