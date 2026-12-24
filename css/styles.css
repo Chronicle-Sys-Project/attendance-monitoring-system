@@ -385,11 +385,11 @@ dialog.sheet#timeDialog{width:min(340px,94%)}
 .filters > .push{margin-left:auto}
 .table-line{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;margin-bottom:-10px}
 .table-line > p{margin:0;font-size:.82rem;line-height:24px}
-.table-line .sort-bar{margin-left:auto}
+.table-line .sort-bar{order:-1;margin-left:0}              /* "Sort by" goes on the left */
+.table-line > p{margin-left:auto!important;order:1}      /* counts or title go on the right */
 .table-line .sort-label{display:inline;font-size:.82rem;font-weight:600;line-height:24px;text-transform:none;letter-spacing:0}
 .table-line .sort-icon{width:26px;height:24px}
 .table-line .sort-icon svg{width:16px;height:16px}
-.table-line .sort-icon:last-child{width:21px;justify-items:end}
 
 /* Table lines run the full width of the white card, so they line up with the rows above */
 .card.table-wrap{padding:0}
