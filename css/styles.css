@@ -451,3 +451,6 @@ html{scrollbar-gutter:stable}            /* stops pages shifting when a scrollba
 /* ===== Login screen: never scrolls (the card shrinks to fit, see fitLogin in app.js) ===== */
 html:has(#login:not([hidden])){scrollbar-gutter:auto}
 .login{min-height:100dvh;padding-top:8px;padding-bottom:8px}
+
+/* The card puts 20px between items; pull each message back up so it sits 4px under its box. */
+.login-card small.field-error,.login-card #passwordRule{margin-top:-16px}
