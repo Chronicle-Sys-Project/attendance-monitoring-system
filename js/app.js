@@ -1364,7 +1364,8 @@ const SORT_ICONS = {
 };
 
 // Builds one row above "before": start items, search, show, sort icons, end items.
-function filterBar(before, { start = [], search, show, sort, end = [] }, onChange) {
+// "sortBeside" (optional) moves the sort icons to the right end of that line of text, just above the table.
+function filterBar(before, { start = [], search, show, sort, end = [], sortBeside }, onChange) {
   const oldRows = [...start, ...end].map(el => el.parentElement).filter(Boolean);   // new buttons have no row yet
   const bar = make('div', { className: 'row filters no-print' }, ...start);
 
@@ -1386,8 +1387,17 @@ function filterBar(before, { start = [], search, show, sort, end = [] }, onChang
     sortBar.append(button);
   }
 
-  bar.append(showSelect, sortBar, ...end);
-  before.before(bar);
+  if (sortBeside) {
+    const line = make('div', { className: 'table-line' });
+    sortBeside.before(line);
+    sortBar.classList.add('no-print');
+    line.append(sortBeside, sortBar);
+    end[0]?.classList.add('push');          // keeps the end buttons on the right
+    bar.append(showSelect, ...end);
+  } else {
+    bar.append(showSelect, sortBar, ...end);
+  }
+  (sortBeside ? sortBeside.parentElement : before).before(bar);   // the row goes above the text line
   oldRows.forEach(row => { if (row.matches('.row') && !row.children.length) row.remove(); });
   return {
     term: () => searchBox?.value.trim().toLowerCase() ?? '',
@@ -1406,7 +1416,7 @@ const activityFilters = filterBar($('#activityRows').closest('.card'), {
 }, () => renderActivities());
 
 const attendanceFilters = filterBar($('#counts'), {
-  start: [$('#activitySelect'), $('.search-suggest')],
+  start: [$('#activitySelect'), $('.search-suggest')], sortBeside: $('#counts'),
   end: [...exportButtons(format => { const sheet = attendanceTable(); exportTable(format, `attendance-${showDate(sheet.date)}`, sheet); }), $('#manualAdd')],
   show: [['all', 'All statuses'], ['present', 'Present'], ['ontime', 'On time'], ['late', 'Late'], ['absent', 'Absent']],
   sort: [['default', 'Default order'], ...NAME_SORT, ['newest', 'Newest date'], ['oldest', 'Oldest date'], ['early', 'Earliest time'], ['latest', 'Latest time']],
@@ -1426,7 +1436,7 @@ const equipmentFilters = filterBar($('#equipmentCards'), {
 }, () => renderEquipment());
 
 const reportFilters = filterBar($('#reportTitle'), {
-  search: 'Search name or ID', start: [$('#reportSelect')], end: [$('#formatSelect'), $('#exportBtn')],
+  search: 'Search name or ID', sortBeside: $('#reportTitle'), start: [$('#reportSelect')], end: [$('#formatSelect'), $('#exportBtn')],
   show: [['all', 'Everyone'], ['present', 'Has present'], ['late', 'Has late'], ['absent', 'Has absent']],
   sort: [...NAME_SORT, ['id', 'School ID'], ['present', 'Most present'], ['late', 'Most late'], ['absent', 'Most absent']],
 }, () => renderReport());

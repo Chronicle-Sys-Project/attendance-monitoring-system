@@ -380,3 +380,12 @@ dialog.sheet#timeDialog{width:min(340px,94%)}
   #printArea table{width:100%;border-collapse:collapse}
   #printArea th,#printArea td{border:1px solid #999;padding:6px 8px;text-align:left;white-space:normal;overflow-wrap:anywhere}
 }
+
+/* Attendance and Report: sort icons share the line above the table */
+.filters > .push{margin-left:auto}
+.table-line{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin:12px 0 8px}
+.table-line > p{margin:0;font-size:1rem}
+.table-line .sort-bar{font-size:1rem}
+.table-line .sort-label{display:inline;font-size:1rem;font-weight:600;text-transform:none;letter-spacing:0}
+.table-line .sort-icon{width:30px;height:28px}
+.table-line .sort-icon svg{width:19px;height:19px}
