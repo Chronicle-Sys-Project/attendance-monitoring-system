@@ -354,3 +354,9 @@ dialog.sheet#timeDialog{width:min(340px,94%)}
 
 /* Equipment cards: text lines up on the left, the picture stays centered */
 .equipment-card .pcard-name,.equipment-card .description,.equipment-card .quantity{align-self:stretch;text-align:left;padding-left:16px;padding-right:16px}
+
+/* Equipment cards: big title, smaller description, quantity as a tag */
+.equipment-card .pcard-name{font-size:1.2rem;line-height:1.3}
+.equipment-card .description{font-size:.85rem;line-height:1.4}
+.equipment-card .tag.quantity{align-self:flex-start;margin:auto 16px 4px;padding:4px 12px;font-weight:600}
+.tag.out{background:#fef3f2;color:#b42318}

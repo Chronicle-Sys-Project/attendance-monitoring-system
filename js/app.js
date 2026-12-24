@@ -1210,7 +1210,7 @@ function equipmentCard(item) {
   const card = make('div', { className: 'pcard equipment-card' }, picture,
     make('b', { className: 'pcard-name', textContent: item.name }),
     make('small', { className: 'muted description', textContent: item.description }),
-    make('div', { className: 'quantity', textContent: `Quantity: ${item.quantity}` }));
+    make('span', { className: `tag quantity ${Number(item.quantity) > 0 ? 'filled' : 'out'}`, textContent: `Quantity: ${item.quantity}` }));
   if (isAdmin()) card.append(make('div', { className: 'pcard-actions' },
     make('button', { type: 'button', className: 'btn wide', textContent: 'Edit', onclick: () => openEquipmentDialog(item) }),
     make('button', { type: 'button', className: 'btn wide', textContent: 'Delete', onclick: () => {
