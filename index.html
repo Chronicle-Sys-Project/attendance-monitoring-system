@@ -8,15 +8,23 @@
 </head>
 <body>
 
-  <!-- LOGIN (also used to create the first admin) -->
+  <!-- LOGIN, SIGN UP and WAITING FOR APPROVAL -->
   <main id="login" class="login" hidden>
     <form id="loginForm" class="card login-card">
       <h1>Attendance Monitoring</h1>
       <p id="loginHint" class="muted"></p>
-      <label>Username <input name="username" required autocomplete="username"></label>
+      <label id="nameField" hidden>Your name <input name="name" autocomplete="name"></label>
+      <label>Email <input name="email" type="email" required autocomplete="username"></label>
       <label>Password <input name="password" type="password" required minlength="6" autocomplete="current-password"></label>
       <button id="loginBtn" class="btn primary">Log in</button>
+      <button type="button" id="switchMode" class="link-btn">Create an account</button>
     </form>
+    <div id="pending" class="card login-card" hidden>
+      <h1>Waiting for approval</h1>
+      <p class="muted">Your account <b id="pendingEmail"></b> was created. A leader needs to approve it before you can see the app.</p>
+      <button type="button" id="checkAgain" class="btn primary">Check again</button>
+      <button type="button" id="pendingLogout" class="link-btn">Log out</button>
+    </div>
   </main>
 
   <div id="app" class="app" hidden>
@@ -316,6 +324,9 @@
 
   <div id="toast" class="toast" role="status"></div>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/cloud.js"></script>
   <script src="js/export.js"></script>
   <script src="js/app.js"></script>
 </body>

@@ -412,3 +412,7 @@ html{scrollbar-gutter:stable}            /* stops pages shifting when a scrollba
 .filters > select,.filters > input,.filters .search-suggest input{padding-top:0;padding-bottom:0}   /* centres the text in the boxes */
 #attendance .filters > #activitySelect{max-width:260px;flex-basis:170px}
 @media screen and (max-width:600px){#attendance .filters > #activitySelect{max-width:none;flex-basis:100%}}
+
+/* Login: the text button under the main button */
+.link-btn{background:none;border:0;padding:4px;font:inherit;font-size:.9rem;color:#1570ef;cursor:pointer;align-self:center}
+.link-btn:hover{text-decoration:underline}

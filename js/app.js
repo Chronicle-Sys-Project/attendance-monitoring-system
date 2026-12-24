@@ -1,31 +1,37 @@
-// ============ 1. SAVED DATA (kept in this browser only) ============
-const KEY = 'attendance-v1';
-const empty = { users: [], members: [], records: [], activities: [], availability: {}, tasks: [], duties: {}, equipment: [] };
-let db = load();
+// ============ 1. SAVED DATA (in the online database, see cloud.js) ============
+const empty = { members: [], records: [], activities: [], availability: {}, tasks: [], duties: {}, equipment: [] };
+let db = structuredClone(empty);
 let currentUser = null;
 let activityId = '';          // the activity being recorded
 let pickedDay = '';           // the day opened on the heatmap
 let editingId = '';           // the scheduled item being edited
 let shownMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+let lastLoad = 0;             // when the data was last downloaded
 
-function load() {
-  let data;
-  try {
-    const stored = JSON.parse(localStorage.getItem(KEY));
-    // The list was saved as "people" before it was renamed to "members".
-    if (stored?.people) { stored.members ??= stored.people; delete stored.people; }
-    data = structuredClone({ ...empty, ...stored });
-  }
-  catch { return structuredClone(empty); }
-  // Older records were saved by date only: give each of those dates its own activity.
-  data.records.filter(r => !r.activityId).forEach(r => {
-    r.activityId = `day-${r.date}`;
-    if (!data.activities.some(a => a.id === r.activityId))
-      data.activities.push({ id: r.activityId, title: 'Attendance', date: r.date, late: data.lateTime || '08:00' });
+function save() {
+  Cloud.save(db, async (error) => {
+    console.error(error);
+    toast(error.code === '23505' ? 'Not saved: that ID or email is already used' : 'Not saved. Check your internet connection.');
+    await refresh(true);      // show what the database really has
   });
-  return data;
 }
-function save() { localStorage.setItem(KEY, JSON.stringify(db)); }
+
+// Downloads the newest data, so changes made on other computers show up.
+async function refresh(force = false) {
+  if (!currentUser || (!force && (Cloud.busy() || Date.now() - lastLoad < 15000))) return;
+  if (!force && (document.querySelector('dialog[open]') || document.activeElement?.matches('input, textarea, select'))) return;
+  try {
+    const data = await Cloud.load();
+    if (!data || !currentUser) return;
+    db = data;
+    lastLoad = Date.now();
+    render();
+  } catch (error) {
+    console.error(error);
+  }
+}
+window.addEventListener('focus', () => refresh());
+window.addEventListener('beforeunload', (event) => { if (Cloud.busy()) event.preventDefault(); });   // still saving
 
 // ============ 2. SMALL HELPERS ============
 const $ = (selector) => document.querySelector(selector);
@@ -51,12 +57,6 @@ const statusOf = (record, activity) => record ? (record.late ? 'Late' : 'On time
   : activity && activity.date <= dateKey() ? 'Absent' : '';
 // Active members, plus anyone who already has a record for the activity.
 const membersOf = (activity) => activity ? db.members.filter(p => p.active || findRecord(p.key, activity.id)) : [];
-
-async function hash(password, salt) {
-  const bytes = new TextEncoder().encode(salt + password);
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
-  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
-}
 
 function toast(message) {
   const box = $('#toast');
@@ -109,44 +109,93 @@ function telegramButton(person) {
 }
 
 // ============ 3. LOGIN ============
-const REQUIRE_LOGIN = false; // set to true to bring the login back
+let signingUp = false;        // false = "Log in" form, true = "Create account" form
 
-function showLogin() {
+function setMode(signup) {
+  signingUp = signup;
+  $('#nameField').hidden = !signup;
+  $('#loginForm').elements.name.required = signup;
+  $('#loginForm').elements.password.autocomplete = signup ? 'new-password' : 'current-password';
+  $('#loginHint').textContent = signup ? 'Create an account. A leader must approve it before you can use it.' : 'Log in to continue.';
+  $('#loginBtn').textContent = signup ? 'Create account' : 'Log in';
+  $('#switchMode').textContent = signup ? 'I already have an account' : 'Create an account';
+}
+
+// Shows one of the screens: the login form, or "waiting for approval".
+function showLogin(waitingFor) {
   currentUser = null;
-  const firstRun = db.users.length === 0;
-  $('#loginHint').textContent = firstRun ? 'First time: create your admin account.' : 'Log in to continue.';
-  $('#loginBtn').textContent = firstRun ? 'Create admin' : 'Log in';
   $('#loginForm').reset();
+  setMode(false);
+  $('#loginForm').hidden = !!waitingFor;
+  $('#pending').hidden = !waitingFor;
+  $('#pendingEmail').textContent = waitingFor ?? '';
   $('#login').hidden = false;
   $('#app').hidden = true;
 }
 
-async function addUser(username, password, role) {
-  const salt = newId();
-  db.users.push({ key: newId(), username, role, salt, hash: await hash(password, salt) });
-  save();
+// Called after logging in: only people on the "leaders" list get into the app.
+async function openApp(user) {
+  const { data: leader, error } = await supa.from('leaders').select('name').eq('user_id', user.id).maybeSingle();
+  if (error) throw error;
+  if (!leader) return showLogin(user.email);
+  const data = await Cloud.load();
+  db = data ?? db;
+  lastLoad = Date.now();
+  enter({ key: user.id, username: leader.name, role: 'admin' });
 }
 
-$('#loginForm').onsubmit = async (event) => {
+// Runs a login step and shows a message if it fails.
+async function attempt(step) {
+  try { await step(); }
+  catch (error) {
+    console.error(error);
+    toast(error.message || 'Could not reach the database');
+  }
+}
+
+$('#loginForm').onsubmit = (event) => {
   event.preventDefault();
-  const { username, password } = Object.fromEntries(new FormData(event.target));
-  if (db.users.length === 0) await addUser(username.trim(), password, 'admin');
-  const user = db.users.find(u => u.username === username.trim());
-  if (!user || user.hash !== await hash(password, user.salt)) return toast('Wrong username or password');
-  enter(user);
+  const { name, email, password } = Object.fromEntries(new FormData(event.target));
+  const button = $('#loginBtn');
+  button.disabled = true;
+  attempt(async () => {
+    const { data, error } = signingUp
+      ? await supa.auth.signUp({ email, password, options: { data: { name: name.trim() } } })
+      : await supa.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    if (!data.session) return toast('Check your email to confirm your account');
+    await openApp(data.user);
+  }).finally(() => { button.disabled = false; });
 };
+
+$('#switchMode').onclick = () => setMode(!signingUp);
 
 function enter(user) {
   currentUser = user;
   $('#login').hidden = true;
   $('#app').hidden = false;
   $('#app').classList.toggle('viewer', !isAdmin());
-  $('#whoami').textContent = `${user.username} (${user.role})`;
+  $('#whoami').textContent = user.username;
   activityId = db.activities.find(a => a.date === dateKey())?.id ?? '';
   showPage('activities');
 }
 
-$('#logout').onclick = showLogin;
+async function logOut() {
+  await supa.auth.signOut();
+  Cloud.forget();
+  db = structuredClone(empty);
+  activityId = '';
+  render();                     // clears the data from the screen
+  showLogin();
+}
+$('#logout').onclick = () => attempt(logOut);
+$('#pendingLogout').onclick = () => attempt(logOut);
+$('#checkAgain').onclick = () => attempt(async () => {
+  const { data } = await supa.auth.getSession();
+  if (!data.session) return showLogin();
+  await openApp(data.session.user);
+  if (!currentUser) toast('Not approved yet');
+});
 
 // ============ 4. PAGES ============
 function showPage(name) {
@@ -154,7 +203,7 @@ function showPage(name) {
   document.querySelectorAll('[data-page]').forEach(b => b.classList.toggle('active', b.dataset.page === name));
   render();
 }
-document.querySelectorAll('[data-page]').forEach(b => b.onclick = () => showPage(b.dataset.page));
+document.querySelectorAll('[data-page]').forEach(b => b.onclick = () => { showPage(b.dataset.page); refresh(); });
 
 function render() {
   renderActivities();
@@ -1526,9 +1575,10 @@ function filterReport(data) {
     }[sort]);
 }
 
-if (REQUIRE_LOGIN) showLogin();
-else {
-  $('#logout').style.display = 'none';
-  $('#whoami').hidden = true;
-  enter({ key: 'guest', username: 'Guest', role: 'admin' });
-}
+// Start: stay logged in after a page refresh.
+showLogin();
+if (!supa) toast('Could not load the database library. Check your internet, then refresh.');
+else attempt(async () => {
+  const { data } = await supa.auth.getSession();
+  if (data.session) await openApp(data.session.user);
+});
