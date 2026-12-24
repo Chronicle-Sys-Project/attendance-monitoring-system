@@ -395,6 +395,17 @@ dialog.sheet#timeDialog{width:min(340px,94%)}
 .card.table-wrap{padding:0}
 .card.table-wrap tbody tr:last-child td{border-bottom:0}
 
+/* Space between the text and the sides of a table box */
+.card.table-wrap th:first-child,.card.table-wrap td:first-child{padding-left:18px}
+.card.table-wrap th:last-child,.card.table-wrap td:last-child{padding-right:18px}
+
+/* Schedule: the picked day's box (heading, tags and table) */
+#availability .card.table-wrap{padding:18px 18px 6px}
+#availability .card.table-wrap th:first-child,#availability .card.table-wrap td:first-child{padding-left:0}
+#availability .card.table-wrap th:last-child,#availability .card.table-wrap td:last-child{padding-right:0}
+#daySummary{margin:6px 0 12px}
+@media screen and (min-width:900px){#availability .table-wrap table{table-layout:fixed}}   /* four equal columns */
+
 /* Same page title, position and width on every tab */
 html{scrollbar-gutter:stable}            /* stops pages shifting when a scrollbar appears */
 .page > h2{margin:0;font-size:1.5rem;line-height:36px}
