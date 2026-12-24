@@ -305,17 +305,6 @@ nameInput.onkeydown = (event) => {
 };
 
 // ============ 6. ATTENDANCE ============
-// Returns a message describing what happened.
-function record(person) {
-  const activity = currentActivity();
-  const now = new Date();
-  if (!activity || activity.date !== dateKey(now)) return { ok: false, text: 'Open an activity dated today first' };
-  if (findRecord(person.key, activity.id)) return { ok: false, text: `${person.name} is already recorded` };
-  db.records.push({ personKey: person.key, activityId: activity.id, date: activity.date, timeIn: clock(now), late: clock(now) > activity.late, stamp: now.getTime() });
-  save();
-  return { ok: true, text: `${person.name}: recorded at ${clock(now)}` };
-}
-
 // The popup for adding, correcting or deleting one attendance record.
 let recordPersonKey = '';      // the member being edited; empty when adding
 
@@ -431,7 +420,6 @@ function renderHistory(term) {
   $('#counts').textContent = `All activities — Present: ${present}   Late: ${late}   Absent: ${rows.length - present}`;
   fillTable('#attendanceRows', filterAttendance(rows).map(({ person, activity, rec }) => {
     const buttons = [];
-    if (isAdmin() && activity.date === dateKey()) buttons.push(actionButton('Record time', () => { useActivity(activity.id); toast(record(person).text); render(); }));
     if (isAdmin() && activity.date <= dateKey()) {
       const edit = editButton(person);
       edit.onclick = () => { useActivity(activity.id); openRecordDialog(person); };
@@ -452,7 +440,6 @@ function renderAttendance() {
   } else $('#counts').textContent = 'Choose an activity to see its attendance.';
   fillTable('#attendanceRows', filterAttendance(attendanceList()).map(({ person, rec }) => {
     const buttons = [];
-    if (isAdmin() && activity.date === dateKey()) buttons.push(actionButton('Record time', () => { toast(record(person).text); render(); }));
     if (isAdmin() && activity.date <= dateKey()) buttons.push(editButton(person));   // not for future activities
     return [person.idNo, person.name, rec?.timeIn ?? '', statusOf(rec, activity), buttons];
   }), 5);
@@ -1220,7 +1207,7 @@ function equipmentCard(item) {
   const picture = item.photo
     ? make('img', { className: 'equipment-photo', src: item.photo, alt: item.name })
     : make('div', { className: 'equipment-photo', textContent: 'No picture' });
-  const card = make('div', { className: 'pcard' }, picture,
+  const card = make('div', { className: 'pcard equipment-card' }, picture,
     make('b', { className: 'pcard-name', textContent: item.name }),
     make('small', { className: 'muted description', textContent: item.description }),
     make('div', { className: 'quantity', textContent: `Quantity: ${item.quantity}` }));
