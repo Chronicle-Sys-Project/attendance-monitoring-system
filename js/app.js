@@ -400,7 +400,44 @@ function attendanceList() {
     .map(p => ({ person: p, activity, rec: findRecord(p.key, activity.id) }));
 }
 
+const searchTerm = () => $('#search').value.trim().toLowerCase();
+const matchesSearch = (p, term) => `${p.idNo} ${p.name}`.toLowerCase().includes(term);
+
+// Searching a person: every activity they should be in, newest first, whatever is chosen in the dropdown.
+function historyList(term) {
+  const newestFirst = [...db.activities].sort((a, b) => b.date.localeCompare(a.date));
+  return db.members.filter(p => matchesSearch(p, term)).flatMap(p => newestFirst
+    .map(activity => ({ person: p, activity, rec: findRecord(p.key, activity.id) }))
+    .filter(row => row.rec || (p.active && row.activity.date <= dateKey())));
+}
+
+// Sets which activity the record popup and buttons work on.
+function useActivity(id) {
+  activityId = id;
+  $('#activitySelect').value = id;
+}
+
+function renderHistory(term) {
+  const rows = historyList(term);
+  const late = rows.filter(row => row.rec?.late).length;
+  const present = rows.filter(row => row.rec).length;
+  $('#counts').textContent = `All activities — Present: ${present}   Late: ${late}   Absent: ${rows.length - present}`;
+  fillTable('#attendanceRows', rows.map(({ person, activity, rec }) => {
+    const buttons = [];
+    if (isAdmin() && activity.date === dateKey()) buttons.push(actionButton('Record time', () => { useActivity(activity.id); toast(record(person).text); render(); }));
+    if (isAdmin() && activity.date <= dateKey()) {
+      const edit = editButton(person);
+      edit.onclick = () => { useActivity(activity.id); openRecordDialog(person); };
+      buttons.push(edit);
+    }
+    return [person.idNo, person.name, activity.title, showDate(activity.date), rec?.timeIn ?? '', statusOf(rec, activity), buttons];
+  }), 7);
+}
+
 function renderAttendance() {
+  const term = searchTerm();
+  for (const th of document.querySelectorAll('#attendance .history-col')) th.hidden = !term;
+  if (term) return renderHistory(term);
   const activity = currentActivity();
   if (activity) {
     const { present, late, absent } = countsOf(activity);
@@ -414,7 +451,52 @@ function renderAttendance() {
   }), 5);
 }
 $('#activitySelect').onchange = (event) => { activityId = event.target.value; render(); };
-$('#search').oninput = renderAttendance;
+// ---- Name suggestions under the search box ----
+let suggested = [];   // the people in the list
+let marked = 0;       // which one is highlighted
+
+function showSuggestions() {
+  const term = searchTerm();
+  const hasRecord = (p) => db.records.some(r => r.personKey === p.key);
+  suggested = term ? db.members.filter(p => (p.active || hasRecord(p)) && matchesSearch(p, term) && p.name.toLowerCase() !== term).slice(0, 6) : [];
+  marked = Math.min(marked, Math.max(suggested.length - 1, 0));
+  $('#suggestions').replaceChildren(...suggested.map((p, i) => make('li', {
+    role: 'option', ariaSelected: String(i === marked),
+    onmousedown: (event) => { event.preventDefault(); chooseSuggestion(p); },
+  }, avatar(p), make('span', {}, make('b', { textContent: p.name }), make('small', { textContent: `ID ${p.idNo}` })))));
+  $('#suggestions').hidden = !suggested.length;
+  $('#search').ariaExpanded = String(suggested.length > 0);
+}
+
+function hideSuggestions() {
+  $('#suggestions').hidden = true;
+  $('#search').ariaExpanded = 'false';
+}
+
+function chooseSuggestion(person) {
+  $('#search').value = person.name;
+  hideSuggestions();
+  renderAttendance();
+}
+
+$('#search').oninput = () => { marked = 0; showSuggestions(); renderAttendance(); };
+$('#search').onfocus = showSuggestions;
+$('#search').onblur = hideSuggestions;
+$('#search').onkeydown = (event) => {
+  if ($('#suggestions').hidden) return;                      // no list: keys behave as usual
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    const step = event.key === 'ArrowDown' ? 1 : -1;
+    marked = (marked + step + suggested.length) % suggested.length;
+    showSuggestions();
+  } else if ((event.key === 'Tab' && !event.shiftKey) || event.key === 'Enter') {
+    event.preventDefault();                                  // Tab fills in the name
+    chooseSuggestion(suggested[marked]);
+  } else if (event.key === 'Escape') {
+    event.preventDefault();
+    hideSuggestions();
+  }
+};
 
 // ============ 7. MASTERLIST ============
 function renderMembers() {
@@ -775,6 +857,7 @@ function resetScheduleForm() {
   form.elements.date.value = pickedDay;
   setTime(form.elements.time, '');
   form.elements.color.value = DEFAULT_COLORS.event;
+  markSwatch();
   $('#scheduleSave').textContent = 'Add';
 }
 
@@ -783,13 +866,13 @@ function editSchedule(type, item) {
   const form = $('#scheduleForm').elements;
   editingId = item.id;
   form.type.value = type;
-  form.type.disabled = true;
   form.type.onchange({ target: form.type });
   form.title.value = item.title;
   form.date.value = item.date;
   setTime(form.time, type === 'event' ? item.late : item.time);
   if (type === 'task') form.person.value = item.personKey;
   form.color.value = item.color || DEFAULT_COLORS[type];
+  markSwatch();
   $('#scheduleSave').textContent = 'Save';
 }
 
@@ -801,6 +884,7 @@ $('#scheduleForm').elements.type.onchange = (event) => {
   const form = event.target.form.elements;
   form.person.hidden = !task;
   if (!editingId) form.color.value = DEFAULT_COLORS[event.target.value];
+  markSwatch();
 };
 
 $('#scheduleForm').onsubmit = (event) => {
@@ -813,9 +897,21 @@ $('#scheduleForm').onsubmit = (event) => {
   const time = elements.time.value;
   if (!title) return toast('Title is required');
   if (type === 'event' && !time) return toast('Set a time: later time-ins count as late');
-  const list = type === 'event' ? db.activities : db.tasks;
-  const item = list.find(x => x.id === editingId) ?? { id: newId(), done: false };
-  if (!list.includes(item)) list.push(item);
+  // Changing Event <-> Task moves the item from one list to the other.
+  const oldEvent = type === 'task' && db.activities.find(x => x.id === editingId);
+  const oldTask = type === 'event' && db.tasks.find(x => x.id === editingId);
+  if (oldEvent) {
+    const hasData = db.records.some(r => r.activityId === editingId) || db.duties[editingId]?.length;
+    if (hasData && !confirm(`Change ${oldEvent.title} to a task? Its attendance records and assigned duties will be deleted.`)) return;
+    db.activities = db.activities.filter(x => x !== oldEvent);
+    db.records = db.records.filter(r => r.activityId !== editingId);
+    delete db.duties[editingId];
+    if (activityId === editingId) activityId = '';
+  }
+  if (oldTask) db.tasks = db.tasks.filter(x => x !== oldTask);
+  const item = (type === 'event' ? db.activities : db.tasks).find(x => x.id === editingId) ?? { id: editingId || newId(), done: false };
+  const target = type === 'event' ? db.activities : db.tasks;   // read again: the lists may have changed above
+  if (!target.includes(item)) target.push(item);
   Object.assign(item, { title, date, color: elements.color.value }, type === 'event' ? { late: time } : { time, personKey: elements.person.value });
   // Keep existing time-ins in step with a changed date or start time.
   if (type === 'event') db.records.filter(r => r.activityId === item.id)
@@ -1168,6 +1264,26 @@ document.querySelectorAll('dialog').forEach(dialog => {
 });
 
 // ============ START ============
+// Round color choices in the schedule popup. The last circle opens the full color picker.
+const SWATCHES = [['Green', '#067647'], ['Orange', '#b54708'], ['Blue', '#1570ef'], ['Red', '#b42318'], ['Purple', '#6941c6'], ['Navy', '#24324f']];
+$('#swatchList').replaceChildren(...SWATCHES.map(([name, color]) => {
+  const dot = make('button', { type: 'button', className: 'swatch', title: name, ariaLabel: name, value: color,
+    onclick: () => { $('#scheduleForm').elements.color.value = color; markSwatch(); } });
+  dot.style.background = color;
+  return dot;
+}));
+
+// Puts the check mark on the chosen color.
+function markSwatch() {
+  const color = $('#scheduleForm').elements.color.value;
+  for (const dot of $('#swatchList').children) dot.classList.toggle('chosen', dot.value === color);
+  const custom = $('.swatch.custom');
+  const other = !SWATCHES.some(([, c]) => c === color);
+  custom.classList.toggle('chosen', other);
+  custom.style.background = other ? color : '';
+}
+$('#scheduleForm').elements.color.oninput = markSwatch;
+
 if (REQUIRE_LOGIN) showLogin();
 else {
   $('#logout').style.display = 'none';

@@ -62,12 +62,15 @@
         <h2>Attendance</h2>
         <div class="row">
           <select id="activitySelect" aria-label="Activity"></select>
-          <input id="search" type="search" placeholder="Search name or ID">
+          <div class="suggest">
+            <input id="search" type="search" placeholder="Search name or ID" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="suggestions" aria-expanded="false">
+            <ul id="suggestions" role="listbox" hidden></ul>
+          </div>
           <button type="button" id="manualAdd" class="btn primary admin-only">Manual add</button>
         </div>
         <p id="counts" class="muted"></p>
         <div class="card table-wrap"><table>
-          <thead><tr><th>ID</th><th>Name</th><th>Time</th><th>Status</th><th class="admin-only">Manual</th></tr></thead>
+          <thead><tr><th>ID</th><th>Name</th><th class="history-col" hidden>Activity</th><th class="history-col" hidden>Date</th><th>Time</th><th>Status</th><th class="admin-only">Manual</th></tr></thead>
           <tbody id="attendanceRows"></tbody>
         </table></div>
       </section>
@@ -160,7 +163,13 @@
       <label>Date <input name="date" type="date" required></label>
       <label>Time <input name="time" type="hidden"><button type="button" class="btn time-btn" data-time="time">Set time</button></label>
       <label class="full assign">Assign to <select name="person" hidden></select></label>
-      <label class="full">Color <input name="color" type="color" value="#067647"></label>
+      <div class="full color-field">
+        <span>Color</span>
+        <div class="swatches">
+          <span id="swatchList"></span>
+          <label class="swatch custom" title="Pick another color"><input name="color" type="color" value="#067647" aria-label="Pick another color"></label>
+        </div>
+      </div>
       <div class="sheet-foot">
         <button type="button" id="closeSchedule" class="btn">Close</button>
         <button id="scheduleSave" class="btn primary">Add</button>
