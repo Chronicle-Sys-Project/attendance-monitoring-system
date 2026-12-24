@@ -966,6 +966,14 @@ function addMemberRow(activity, duties) {
   return make('div', { className: 'row' }, select, button);
 }
 
+// Opens the same popup the calendar uses, filled in with this event.
+function openEventDetails(activity) {
+  pickedDay = activity.date;
+  renderAvailability();               // lists that day's schedule inside the popup
+  $('#scheduleDialog').showModal();
+  editSchedule('event', activity);
+}
+
 function renderDuty() {
   const events = [...db.activities].sort((a, b) => b.date.localeCompare(a.date));
   const cards = events.map(activity => {
@@ -976,6 +984,8 @@ function renderDuty() {
       make('b', { textContent: activity.title }),
       make('span', { className: 'muted', textContent: `${showDay(activity.date)} - ${duties.length} assigned` }));
     const top = make('div', { className: 'event-top' }, head);
+    if (isAdmin()) top.append(make('button', { type: 'button', className: 'btn edit-event', textContent: 'Edit details',
+      onclick: () => openEventDetails(activity) }));
     if (duties.length) top.append(exportControls(activity, duties));
     const card = make('div', { className: 'card event-card' }, top);
     card.style.borderLeft = `6px solid ${activity.color || DEFAULT_COLORS.event}`;

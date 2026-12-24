@@ -288,3 +288,6 @@ dialog.sheet#timeDialog{width:min(340px,94%)}
 .controls .btn{height:44px}
 .pcard-actions .btn{padding:0 8px}
 .sheet-body .time-btn{justify-content:flex-start;height:44px;padding:0 12px}
+
+/* Edit details button on a Duties card */
+.event-top > .edit-event{height:44px}
