@@ -381,16 +381,19 @@ dialog.sheet#timeDialog{width:min(340px,94%)}
   #printArea th,#printArea td{border:1px solid #999;padding:6px 8px;text-align:left;white-space:normal;overflow-wrap:anywhere}
 }
 
-/* "Sort by" line: sits close to the content, ends flush with its right edge */
+/* "Sort by" line: smaller text, sits close to the content, same left and right edges as the rows around it */
 .filters > .push{margin-left:auto}
-.table-line{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:4px 16px;margin-bottom:-10px}
-.table-line > p{margin:0;font-size:1rem;line-height:28px}
-.table-line .sort-bar{font-size:1rem;margin-left:auto}
-.table-line .sort-label{display:inline;font-size:1rem;font-weight:600;line-height:28px;text-transform:none;letter-spacing:0}
-.table-line .sort-icon{width:30px;height:28px}
-.table-line .sort-icon svg{width:19px;height:19px}
-.table-line .sort-icon:last-child{width:26px;justify-items:end}
-.table-line .sort-icon:last-child svg{margin-right:-2px}
+.table-line{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;margin-bottom:-10px}
+.table-line > p{margin:0;font-size:.82rem;line-height:24px}
+.table-line .sort-bar{margin-left:auto}
+.table-line .sort-label{display:inline;font-size:.82rem;font-weight:600;line-height:24px;text-transform:none;letter-spacing:0}
+.table-line .sort-icon{width:26px;height:24px}
+.table-line .sort-icon svg{width:16px;height:16px}
+.table-line .sort-icon:last-child{width:21px;justify-items:end}
+
+/* Table lines run the full width of the white card, so they line up with the rows above */
+.card.table-wrap{padding:0}
+.card.table-wrap tbody tr:last-child td{border-bottom:0}
 
 /* Same page title, position and width on every tab */
 html{scrollbar-gutter:stable}            /* stops pages shifting when a scrollbar appears */

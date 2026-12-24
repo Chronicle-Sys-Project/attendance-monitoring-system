@@ -1365,6 +1365,20 @@ const SORT_ICONS = {
 
 // Builds one row above "before": start items, search, show, sort icons, end items.
 // "sortBeside" (optional) moves the sort icons to the right end of that line of text, just above the table.
+// Every icon has some blank space around its drawing. This removes it on the right side of the
+// last icon, so the drawing ends exactly where the dropdowns and the table end.
+function alignLastIcon(svg) {
+  const probe = svg.cloneNode(true);
+  probe.style.cssText = 'position:absolute;visibility:hidden;width:24px;height:24px';
+  document.body.append(probe);                       // must be on screen to be measured
+  const boxes = [...probe.children].map(shape => {
+    const { x, width } = shape.getBBox();
+    return x + width + (shape.tagName === 'text' ? 0 : 0.9);    // 0.9 = half of the line thickness
+  });
+  probe.remove();
+  svg.setAttribute('viewBox', `${Math.max(...boxes) - 24} 0 24 24`);
+}
+
 function filterBar(before, { start = [], search, show, sort, end = [], sortBeside }, onChange) {
   const oldRows = [...start, ...end].map(el => el.parentElement).filter(Boolean);   // new buttons have no row yet
   const bar = make('div', { className: 'row filters no-print' }, ...start);
@@ -1386,6 +1400,8 @@ function filterBar(before, { start = [], search, show, sort, end = [], sortBesid
     };
     sortBar.append(button);
   }
+
+  alignLastIcon(sortBar.lastElementChild.firstElementChild);
 
   // Every page has the same layout: controls row, then "Sort by" line, then the content.
   const line = make('div', { className: 'table-line' });
