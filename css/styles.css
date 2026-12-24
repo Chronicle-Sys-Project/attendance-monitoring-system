@@ -447,3 +447,7 @@ html{scrollbar-gutter:stable}            /* stops pages shifting when a scrollba
 .login-card input:not([type=checkbox]){padding:13px 14px;margin-top:4px}
 .login-card .btn{padding-top:13px;padding-bottom:13px}
 @media (max-width:480px){.login .login-card{padding:28px 20px}}
+
+/* ===== Login screen: hide the scrollbar, but the page can still scroll ===== */
+html:has(#login:not([hidden])){scrollbar-width:none;scrollbar-gutter:auto}
+.login{min-height:100dvh}
