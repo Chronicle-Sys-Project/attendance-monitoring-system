@@ -1387,17 +1387,16 @@ function filterBar(before, { start = [], search, show, sort, end = [], sortBesid
     sortBar.append(button);
   }
 
-  if (sortBeside) {
-    const line = make('div', { className: 'table-line' });
-    sortBeside.before(line);
-    sortBar.classList.add('no-print');
-    line.append(sortBeside, sortBar);
-    end[0]?.classList.add('push');          // keeps the end buttons on the right
-    bar.append(showSelect, ...end);
-  } else {
-    bar.append(showSelect, sortBar, ...end);
-  }
-  (sortBeside ? sortBeside.parentElement : before).before(bar);   // the row goes above the text line
+  // Every page has the same layout: controls row, then "Sort by" line, then the content.
+  const line = make('div', { className: 'table-line' });
+  const target = sortBeside ? sortBeside.parentElement : before.parentElement;
+  (sortBeside || before).before(line);
+  sortBar.classList.add('no-print');
+  if (sortBeside) line.append(sortBeside);
+  line.append(sortBar);
+  end[0]?.classList.add('push');          // keeps the end buttons on the right
+  bar.append(showSelect, ...end);
+  line.before(bar);                       // the controls row goes above the text line
   oldRows.forEach(row => { if (row.matches('.row') && !row.children.length) row.remove(); });
   return {
     term: () => searchBox?.value.trim().toLowerCase() ?? '',

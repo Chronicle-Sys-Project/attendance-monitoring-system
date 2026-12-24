@@ -381,11 +381,20 @@ dialog.sheet#timeDialog{width:min(340px,94%)}
   #printArea th,#printArea td{border:1px solid #999;padding:6px 8px;text-align:left;white-space:normal;overflow-wrap:anywhere}
 }
 
-/* Attendance and Report: sort icons share the line above the table */
+/* "Sort by" line: sits close to the content, ends flush with its right edge */
 .filters > .push{margin-left:auto}
-.table-line{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin:12px 0 8px}
-.table-line > p{margin:0;font-size:1rem}
-.table-line .sort-bar{font-size:1rem}
-.table-line .sort-label{display:inline;font-size:1rem;font-weight:600;text-transform:none;letter-spacing:0}
+.table-line{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:4px 16px;margin-bottom:-10px}
+.table-line > p{margin:0;font-size:1rem;line-height:28px}
+.table-line .sort-bar{font-size:1rem;margin-left:auto}
+.table-line .sort-label{display:inline;font-size:1rem;font-weight:600;line-height:28px;text-transform:none;letter-spacing:0}
 .table-line .sort-icon{width:30px;height:28px}
 .table-line .sort-icon svg{width:19px;height:19px}
+.table-line .sort-icon:last-child{width:26px;justify-items:end}
+.table-line .sort-icon:last-child svg{margin-right:-2px}
+
+/* Same page title, position and width on every tab */
+html{scrollbar-gutter:stable}            /* stops pages shifting when a scrollbar appears */
+.page > h2{margin:0;font-size:1.5rem;line-height:36px}
+.filters > select,.filters > input,.filters .search-suggest input{padding-top:0;padding-bottom:0}   /* centres the text in the boxes */
+#attendance .filters > #activitySelect{max-width:260px;flex-basis:170px}
+@media screen and (max-width:600px){#attendance .filters > #activitySelect{max-width:none;flex-basis:100%}}
