@@ -455,6 +455,8 @@ html:has(#login:not([hidden])){scrollbar-gutter:auto}
 /* The card puts 20px between items; pull each message back up so it sits 4px under its box. */
 .login-card small.field-error,.login-card #passwordRule{margin-top:-16px}
 
-/* ===== Login background: blue campus picture along the bottom ===== */
-/* background: color  url  position  size  repeat */
-.login{background:#fff url('../assets/neu-login.jpg') bottom center / max(100%,1100px) auto no-repeat}
+/* ===== Login background: vector campus drawing in the two bottom corners ===== */
+/* two pictures, each written as: url position / size repeat */
+.login{background:url('../assets/neu-left.svg') bottom left / auto 85% no-repeat,
+  url('../assets/neu-right.svg') bottom right / auto 48% no-repeat, #fff}
+@media (max-width:900px){.login{background-size:auto 36%, 0 0}}   /* small screens: building only */
