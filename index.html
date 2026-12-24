@@ -42,15 +42,7 @@
       <!-- ACTIVITIES -->
       <section id="activities" class="page">
         <h2>Activities</h2>
-        <form id="activityForm" class="card row admin-only">
-          <div class="suggest">
-            <input id="activityName" name="title" placeholder="Activity name" autocomplete="off" required>
-            <div id="suggestList" class="suggest-list" role="listbox" hidden></div>
-          </div>
-          <input name="date" type="date" aria-label="Date" required>
-          <label class="inline">Late after <input name="late" type="hidden"><button type="button" class="btn time-btn" data-time="late">Set time</button></label>
-          <button class="btn primary">Add activity</button>
-        </form>
+        <button type="button" id="addActivity" class="btn primary admin-only">Add activity</button>
         <div class="card table-wrap"><table>
           <thead><tr><th>Activity</th><th>Date</th><th>Present</th><th>Late</th><th>Absent</th><th>Actions</th><th>Summary</th></tr></thead>
           <tbody id="activityRows"></tbody>
@@ -62,7 +54,7 @@
         <h2>Attendance</h2>
         <div class="row">
           <select id="activitySelect" aria-label="Activity"></select>
-          <div class="suggest">
+          <div class="suggest search-suggest">
             <input id="search" type="search" placeholder="Search name or ID" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="suggestions" aria-expanded="false">
             <ul id="suggestions" role="listbox" hidden></ul>
           </div>
@@ -111,22 +103,6 @@
       <!-- DUTY ASSIGNMENT -->
       <section id="duty" class="page">
         <h2>Duties</h2>
-        <div class="row filters">
-          <label>Search <input id="dutySearch" type="search" placeholder="Search event name"></label>
-          <label>Show <select id="dutyShow">
-            <option value="all">All events</option>
-            <option value="upcoming">Upcoming</option>
-            <option value="past">Past</option>
-          </select></label>
-          <label>Sort by <select id="dutySort">
-            <option value="newest">Newest first</option>
-            <option value="oldest">Oldest first</option>
-            <option value="az">Name (A to Z)</option>
-            <option value="za">Name (Z to A)</option>
-            <option value="most">Most assigned</option>
-            <option value="fewest">Fewest assigned</option>
-          </select></label>
-        </div>
         <div id="dutyList"></div>
       </section>
 
@@ -239,6 +215,28 @@
       <div class="row">
         <button type="button" class="btn" onclick="this.closest('dialog').close()">Cancel</button>
         <button class="btn primary">Save equipment</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="activityDialog" class="sheet">
+    <header>
+      <h3>Add activity</h3>
+      <button type="button" class="close-x" aria-label="Close" onclick="this.closest('dialog').close()">&times;</button>
+    </header>
+    <form id="activityForm" class="sheet-body">
+      <div class="full activity-name">
+        <label for="activityName">Activity name</label>
+        <div class="suggest">
+          <input id="activityName" name="title" placeholder="e.g. Seminar" autocomplete="off" required autofocus>
+          <div id="suggestList" class="suggest-list" role="listbox" hidden></div>
+        </div>
+      </div>
+      <label>Date <input name="date" type="date" required></label>
+      <label>Late after <input name="late" type="hidden"><button type="button" class="btn time-btn" data-time="late">Set time</button></label>
+      <div class="sheet-foot">
+        <button type="button" class="btn" onclick="this.closest('dialog').close()">Cancel</button>
+        <button class="btn primary">Add activity</button>
       </div>
     </form>
   </dialog>

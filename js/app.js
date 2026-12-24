@@ -233,8 +233,15 @@ $('#activityForm').onsubmit = (event) => {
   save();
   event.target.reset();
   setTime(event.target.elements.late, '');
+  $('#activityDialog').close();
   render();
   toast('Activity added');
+};
+
+$('#addActivity').onclick = () => {
+  $('#activityForm').reset();
+  setTime($('#activityForm').elements.late, '');
+  $('#activityDialog').showModal();
 };
 
 // Suggestions under "Activity name", taken from the events and tasks in Schedule.
@@ -288,7 +295,7 @@ suggestList.onmousedown = (event) => event.preventDefault();   // keeps the box 
 nameInput.onkeydown = (event) => {
   const options = [...suggestList.children];
   if (suggestList.hidden) return;
-  if (event.key === 'Escape') return closeSuggestions();
+  if (event.key === 'Escape') { event.preventDefault(); return closeSuggestions(); }   // keeps the popup open
   if (event.key === 'Enter' && highlighted >= 0) { event.preventDefault(); return options[highlighted].click(); }
   const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
   if (!step) return;
@@ -455,7 +462,7 @@ $('#activitySelect').onchange = (event) => { activityId = event.target.value; re
 let suggested = [];   // the people in the list
 let marked = 0;       // which one is highlighted
 
-function showSuggestions() {
+function showNameSuggestions() {
   const term = searchTerm();
   const hasRecord = (p) => db.records.some(r => r.personKey === p.key);
   suggested = term ? db.members.filter(p => (p.active || hasRecord(p)) && matchesSearch(p, term) && p.name.toLowerCase() !== term).slice(0, 6) : [];
@@ -479,8 +486,8 @@ function chooseSuggestion(person) {
   renderAttendance();
 }
 
-$('#search').oninput = () => { marked = 0; showSuggestions(); renderAttendance(); };
-$('#search').onfocus = showSuggestions;
+$('#search').oninput = () => { marked = 0; showNameSuggestions(); renderAttendance(); };
+$('#search').onfocus = showNameSuggestions;
 $('#search').onblur = hideSuggestions;
 $('#search').onkeydown = (event) => {
   if ($('#suggestions').hidden) return;                      // no list: keys behave as usual
@@ -488,7 +495,7 @@ $('#search').onkeydown = (event) => {
     event.preventDefault();
     const step = event.key === 'ArrowDown' ? 1 : -1;
     marked = (marked + step + suggested.length) % suggested.length;
-    showSuggestions();
+    showNameSuggestions();
   } else if ((event.key === 'Tab' && !event.shiftKey) || event.key === 'Enter') {
     event.preventDefault();                                  // Tab fills in the name
     chooseSuggestion(suggested[marked]);
@@ -1083,16 +1090,14 @@ const DUTY_SORTS = {
 
 // The events to list, after the search box, "Show" and "Sort by".
 function filteredEvents() {
-  const term = $('#dutySearch').value.trim().toLowerCase();
-  const show = $('#dutyShow').value;
+  const term = dutyFilters.term();
+  const show = dutyFilters.show();
   const today = dateKey();
   return db.activities
     .filter(a => a.title.toLowerCase().includes(term))
     .filter(a => show === 'all' || (show === 'upcoming' ? a.date >= today : a.date < today))
-    .sort(DUTY_SORTS[$('#dutySort').value]);
+    .sort(DUTY_SORTS[dutyFilters.sort()]);
 }
-$('#dutySearch').oninput = () => renderDuty();
-$('#dutyShow').onchange = $('#dutySort').onchange = () => renderDuty();
 
 function renderDuty() {
   const events = filteredEvents();
@@ -1310,23 +1315,58 @@ function markSwatch() {
 $('#scheduleForm').elements.color.oninput = markSwatch;
 
 // ============ SEARCH, SHOW AND SORT BARS ============
-// Builds one bar above "before". The returned functions read what is chosen.
-function filterBar(before, { search, show, sort }, onChange) {
-  const parts = {};
-  const bar = make('div', { className: 'row filters no-print' });
-  if (search) {
-    parts.search = make('input', { type: 'search', placeholder: search, oninput: onChange });
-    bar.append(make('label', {}, 'Search', parts.search));
+// One icon per sort choice. The words appear when you hover over an icon.
+const calendarPath = '<path d="M3 6h11v14H3zM3 10h11M6 4v4M11 4v4"/>';
+const clockPath = '<circle cx="9" cy="12" r="7"/><path d="M9 8v4l3 2"/>';
+const arrowDown = '<path d="M19.5 4v16M17 17l2.5 3 2.5-3"/>';
+const arrowUp = '<path d="M19.5 20V4M17 7l2.5-3 2.5 3"/>';
+const letters = (top, bottom) => `<text x="3" y="10">${top}</text><text x="3" y="22">${bottom}</text>` + arrowDown;
+const SORT_ICONS = {
+  az: letters('A', 'Z'),
+  za: letters('Z', 'A'),
+  newest: calendarPath + arrowDown,
+  oldest: calendarPath + arrowUp,
+  early: clockPath + arrowUp,
+  latest: clockPath + arrowDown,
+  id: '<path d="M10 4 8 20M17 4l-2 16M5 9h15M4 15h15"/>',
+  most: '<path d="M4 6h16M4 12h10M4 18h5"/>',
+  fewest: '<path d="M4 6h5M4 12h10M4 18h16"/>',
+  present: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+  late: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>',
+  absent: '<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/>',
+  default: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
+};
+
+// Builds one row above "before": start items, search, show, sort icons, end items.
+function filterBar(before, { start = [], search, show, sort, end = [] }, onChange) {
+  const oldRows = [...start, ...end].map(el => el.parentElement);
+  const bar = make('div', { className: 'row filters no-print' }, ...start);
+
+  let searchBox;
+  if (search) bar.append(searchBox = make('input', { type: 'search', placeholder: search, ariaLabel: search, oninput: onChange }));
+  const showSelect = make('select', { ariaLabel: 'Show', onchange: onChange }, ...show.map(([value, text]) => new Option(text, value)));
+
+  let sortBy = sort[0][0];
+  const sortBar = make('div', { className: 'sort-bar' }, make('span', { className: 'sort-label', textContent: 'Sort by' }));
+  for (const [value, text] of sort) {
+    const button = make('button', { type: 'button', className: 'sort-icon', ariaLabel: text, ariaPressed: String(value === sortBy) });
+    button.dataset.tip = text;
+    button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${SORT_ICONS[value]}</svg>`;   // our own fixed icons
+    button.onclick = () => {
+      sortBy = value;
+      for (const other of sortBar.querySelectorAll('button')) other.ariaPressed = String(other === button);
+      onChange();
+    };
+    sortBar.append(button);
   }
-  for (const [key, label, options] of [['show', 'Show', show], ['sort', 'Sort by', sort]]) {
-    parts[key] = make('select', { onchange: onChange }, ...options.map(([value, text]) => new Option(text, value)));
-    bar.append(make('label', {}, label, parts[key]));
-  }
+
+  bar.append(showSelect, sortBar, ...end);
   before.before(bar);
+  oldRows.forEach(row => { if (row.matches('.row') && !row.children.length) row.remove(); });
   return {
-    term: () => parts.search?.value.trim().toLowerCase() ?? '',
-    show: () => parts.show.value,
-    sort: () => parts.sort.value,
+    term: () => searchBox?.value.trim().toLowerCase() ?? '',
+    show: () => showSelect.value,
+    sort: () => sortBy,
   };
 }
 
@@ -1335,32 +1375,38 @@ const DATE_SHOW = [['all', 'All events'], ['upcoming', 'Upcoming'], ['past', 'Pa
 const NAME_SORT = [['az', 'Name (A to Z)'], ['za', 'Name (Z to A)']];
 
 const activityFilters = filterBar($('#activityRows').closest('.card'), {
-  search: 'Search activity name', show: DATE_SHOW,
+  search: 'Search activity name', show: DATE_SHOW, end: [$('#addActivity')],
   sort: [['newest', 'Newest first'], ['oldest', 'Oldest first'], ...NAME_SORT],
 }, () => renderActivities());
 
 const attendanceFilters = filterBar($('#counts'), {
+  start: [$('#activitySelect'), $('.search-suggest')], end: [$('#manualAdd')],
   show: [['all', 'All statuses'], ['present', 'Present'], ['ontime', 'On time'], ['late', 'Late'], ['absent', 'Absent']],
   sort: [['default', 'Default order'], ...NAME_SORT, ['newest', 'Newest date'], ['oldest', 'Oldest date'], ['early', 'Earliest time'], ['latest', 'Latest time']],
 }, () => renderAttendance());
 
 const memberFilters = filterBar($('#membersTable'), {
-  search: 'Search name, ID, email or duty',
+  search: 'Search name, ID, email or duty', end: [$('#addPerson')],
   show: [['all', 'All members'], ['active', 'Active'], ['inactive', 'Inactive']],
   sort: [...NAME_SORT, ['id', 'School ID'], ['newest', 'Newest added'], ['oldest', 'Oldest added']],
 }, () => renderMembers());
 
 const equipmentFilters = filterBar($('#equipmentCards'), {
-  search: 'Search equipment',
+  search: 'Search equipment', end: [$('#addEquipment')],
   show: [['all', 'All equipment'], ['in', 'In stock'], ['out', 'Out of stock']],
   sort: [...NAME_SORT, ['most', 'Most quantity'], ['fewest', 'Fewest quantity'], ['newest', 'Newest added'], ['oldest', 'Oldest added']],
 }, () => renderEquipment());
 
 const reportFilters = filterBar($('#reportTitle'), {
-  search: 'Search name or ID',
+  search: 'Search name or ID', start: [$('#reportSelect')], end: [$('#formatSelect'), $('#exportBtn')],
   show: [['all', 'Everyone'], ['present', 'Has present'], ['late', 'Has late'], ['absent', 'Has absent']],
   sort: [...NAME_SORT, ['id', 'School ID'], ['present', 'Most present'], ['late', 'Most late'], ['absent', 'Most absent']],
 }, () => renderReport());
+
+const dutyFilters = filterBar($('#dutyList'), {
+  search: 'Search event name', show: DATE_SHOW,
+  sort: [['newest', 'Newest first'], ['oldest', 'Oldest first'], ...NAME_SORT, ['most', 'Most assigned'], ['fewest', 'Fewest assigned']],
+}, () => renderDuty());
 
 // Each function takes the full list and returns what should be on screen.
 function filterActivities(list) {

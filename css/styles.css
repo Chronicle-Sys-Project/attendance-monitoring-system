@@ -304,8 +304,7 @@ dialog.sheet#timeDialog{width:min(340px,94%)}
 @media (prefers-reduced-motion:reduce){.swatch{transition:none}}
 
 /* Name suggestions under the attendance search */
-.suggest{position:relative;width:260px;max-width:100%}
-.suggest input{width:100%}
+.search-suggest{position:relative}
 #suggestions{position:absolute;top:calc(100% + 4px);left:0;z-index:20;width:100%;min-width:260px;list-style:none;background:#fff;border:1px solid var(--line);box-shadow:0 12px 28px #17203326}
 #suggestions li{display:flex;align-items:center;gap:10px;padding:8px 10px;cursor:pointer}
 #suggestions li:hover,#suggestions li[aria-selected=true]{background:#eef1f7}
@@ -313,9 +312,26 @@ dialog.sheet#timeDialog{width:min(340px,94%)}
 #suggestions span:not(.avatar){display:flex;flex-direction:column;min-width:0;line-height:1.3;font-size:.9rem}
 #suggestions small{color:var(--muted)}
 
-/* Search, show and sort bar on Duties */
-.filters{gap:12px;align-items:flex-end}
-.filters input,.filters select{height:40px;width:200px;font-weight:400}
-.filters label:has(input){flex:1;max-width:320px}
-.filters label:has(input) input{width:100%}
-@media (max-width:600px){.filters label,.filters label:has(input){width:100%;max-width:none}.filters input,.filters select{width:100%}}
+/* One row of controls above each list */
+.filters{gap:8px;align-items:center}
+.filters > select,.filters > input,.filters > .btn,.filters .search-suggest input{height:40px;margin:0}
+.filters > select{width:160px}
+.filters > #activitySelect,.filters > #reportSelect{width:215px}
+.filters > #formatSelect{width:84px}
+.filters > input[type=search]{flex:1 1 80px;max-width:280px;min-width:0}
+.filters .search-suggest{flex:1 1 100px;width:auto;max-width:260px}
+.sort-bar{display:flex;align-items:center;gap:2px;margin-left:auto}
+.sort-label{margin-right:6px;font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#1570ef}
+.sort-icon{position:relative;display:grid;place-items:center;width:30px;height:32px;padding:0;border:0;border-bottom:2px solid transparent;background:none;color:var(--muted);cursor:pointer}
+.sort-icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.sort-icon text{fill:currentColor;stroke:none;font:700 10px system-ui,sans-serif}
+.sort-icon:hover{color:var(--text)}
+.sort-icon[aria-pressed=true]{color:#1570ef;border-bottom-color:#1570ef;background:#eff6ff}
+.sort-icon:hover::after,.sort-icon:focus-visible::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);z-index:30;padding:4px 8px;background:var(--side);color:#fff;font-size:.75rem;white-space:nowrap;pointer-events:none}
+.sort-icon:nth-last-child(-n+2)::after{left:auto;right:0;transform:none}
+@media (max-width:600px){.filters > select,.filters > input[type=search],.filters .search-suggest{width:100%;max-width:none;flex:1 1 100%}.sort-bar{margin-left:0;flex-wrap:wrap}}
+
+/* Add activity popup */
+.activity-name{display:flex;flex-direction:column;gap:6px}
+.activity-name .suggest{width:100%}
+.activity-name .suggest-list{position:static;max-height:180px}
