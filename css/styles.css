@@ -448,6 +448,6 @@ html{scrollbar-gutter:stable}            /* stops pages shifting when a scrollba
 .login-card .btn{padding-top:13px;padding-bottom:13px}
 @media (max-width:480px){.login .login-card{padding:28px 20px}}
 
-/* ===== Login screen: hide the scrollbar, but the page can still scroll ===== */
-html:has(#login:not([hidden])){scrollbar-width:none;scrollbar-gutter:auto}
-.login{min-height:100dvh}
+/* ===== Login screen: never scrolls (the card shrinks to fit, see fitLogin in app.js) ===== */
+html:has(#login:not([hidden])){scrollbar-gutter:auto}
+.login{min-height:100dvh;padding-top:8px;padding-bottom:8px}

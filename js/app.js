@@ -118,6 +118,16 @@ function showPassword(show) {
 }
 $('#showPassword').onchange = (event) => showPassword(event.target.checked);
 
+// Shrinks the login card only when the window is too short for it, so the page never scrolls.
+function fitLogin() {
+  const card = $('#loginForm');
+  card.style.zoom = 1;                                  // measure it at normal size first
+  const room = window.innerHeight - 20;                 // leaves a little space above and below
+  if (card.offsetHeight > room) card.style.zoom = Math.max(room / card.offsetHeight, 0.6);
+}
+window.addEventListener('resize', fitLogin);
+new ResizeObserver(() => requestAnimationFrame(fitLogin)).observe($('#loginForm'));   // e.g. an error message appears
+
 // ---- Checking the fields. Each rule returns a message, or '' when the value is fine. ----
 const RULES = {
   name: (value) => !signingUp || value.trim() ? '' : 'Enter your name.',
