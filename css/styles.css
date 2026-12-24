@@ -426,3 +426,7 @@ html{scrollbar-gutter:stable}            /* stops pages shifting when a scrollba
   .sidebar .nav-group{padding:clamp(4px,2.4vh,24px) 16px clamp(2px,.8vh,8px)}
   .sidebar #whoami{padding:0 16px;color:#93a0bd}
 }
+
+/* Login card: title and message are centered (the input labels stay on the left) */
+.login-card h1,.login-card > p{text-align:center}
+.login-card h1{font-size:1.5rem;line-height:1.3}
