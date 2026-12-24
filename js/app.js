@@ -40,6 +40,13 @@ const clock = (d = new Date()) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const isAdmin = () => currentUser?.role === 'admin';
 const findRecord = (personKey, id) => db.records.find(r => r.personKey === personKey && r.activityId === id);
 const currentActivity = () => db.activities.find(a => a.id === activityId);
+// Times are saved as 24-hour ("18:54"). This shows them like the time picker does ("6:54 pm").
+function time12(time) {
+  if (!time) return '';
+  const [h, m] = time.split(':').map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
+}
+
 const statusOf = (record, activity) => record ? (record.late ? 'Late' : 'On time')
   : activity && activity.date <= dateKey() ? 'Absent' : '';
 // Active members, plus anyone who already has a record for the activity.
@@ -417,7 +424,7 @@ function renderHistory(term) {
   const rows = historyList(term);
   const late = rows.filter(row => row.rec?.late).length;
   const present = rows.filter(row => row.rec).length;
-  $('#counts').textContent = `All activities — Present: ${present}   Late: ${late}   Absent: ${rows.length - present}`;
+  $('#counts').textContent = `Present: ${present}   Late: ${late}   Absent: ${rows.length - present}`;
   fillTable('#attendanceRows', filterAttendance(rows).map(({ person, activity, rec }) => {
     const buttons = [];
     if (isAdmin() && activity.date <= dateKey()) {
@@ -425,7 +432,7 @@ function renderHistory(term) {
       edit.onclick = () => { useActivity(activity.id); openRecordDialog(person); };
       buttons.push(edit);
     }
-    return [person.idNo, person.name, activity.title, showDate(activity.date), rec?.timeIn ?? '', statusOf(rec, activity), buttons];
+    return [person.idNo, person.name, activity.title, showDate(activity.date), time12(rec?.timeIn), statusOf(rec, activity), buttons];
   }), 7);
 }
 
@@ -441,7 +448,7 @@ function renderAttendance() {
   fillTable('#attendanceRows', filterAttendance(attendanceList()).map(({ person, rec }) => {
     const buttons = [];
     if (isAdmin() && activity.date <= dateKey()) buttons.push(editButton(person));   // not for future activities
-    return [person.idNo, person.name, rec?.timeIn ?? '', statusOf(rec, activity), buttons];
+    return [person.idNo, person.name, time12(rec?.timeIn), statusOf(rec, activity), buttons];
   }), 5);
 }
 $('#activitySelect').onchange = (event) => { activityId = event.target.value; render(); };
@@ -649,7 +656,7 @@ function reportTable() {
   const title = [currentUser?.team, one ? `${one.title} (${showDate(one.date)})` : 'All activities'].filter(Boolean).join(' - ');
   const header = one ? ['ID', 'Name', 'Time', 'Status'] : ['ID', 'Name', 'Present', 'Late', 'Absent'];
   const rows = data.map(({ person, rec, present, late, absent }) => one
-    ? [person.idNo, person.name, rec?.timeIn ?? '', statusOf(rec, one)]
+    ? [person.idNo, person.name, time12(rec?.timeIn), statusOf(rec, one)]
     : [person.idNo, person.name, present, late, absent]);
   return { title, header, rows, date: one?.date ?? dateKey() };
 }
@@ -660,7 +667,7 @@ function renderReport() {
     ...[...db.activities].sort((a, b) => b.date.localeCompare(a.date)).map(a => new Option(`${a.title} (${showDate(a.date)})`, a.id)));
   $('#reportSelect').value = db.activities.some(a => a.id === chosen) ? chosen : '';
   const { title, header, rows } = reportTable();
-  $('#reportTitle').textContent = title;
+  $('#reportTitle').textContent = $('#reportSelect').value ? title : '';   // nothing to label on the totals view
   const headRow = document.createElement('tr');
   headRow.append(...header.map(text => Object.assign(document.createElement('th'), { textContent: text })));
   $('#reportHead').replaceChildren(headRow);
@@ -715,12 +722,12 @@ function attendanceTable() {
   const term = searchTerm();
   if (term) {
     const rows = filterAttendance(historyList(term)).map(({ person, activity, rec }) =>
-      [person.idNo, person.name, activity.title, showDate(activity.date), rec?.timeIn ?? '', statusOf(rec, activity)]);
+      [person.idNo, person.name, activity.title, showDate(activity.date), time12(rec?.timeIn), statusOf(rec, activity)]);
     return { title: `Attendance history - search: ${$('#search').value.trim()}`, header: ['ID', 'Name', 'Activity', 'Date', 'Time', 'Status'], rows, date: dateKey() };
   }
   const activity = currentActivity();
   const rows = activity ? filterAttendance(attendanceList()).map(({ person, rec }) =>
-    [person.idNo, person.name, rec?.timeIn ?? '', statusOf(rec, activity)]) : [];
+    [person.idNo, person.name, time12(rec?.timeIn), statusOf(rec, activity)]) : [];
   return { title: activity ? `${activity.title} (${showDate(activity.date)})` : '', header: ['ID', 'Name', 'Time', 'Status'], rows, date: activity?.date ?? dateKey() };
 }
 
@@ -849,12 +856,12 @@ function renderSchedule(members) {
   }));
   select.value = members.some(p => p.key === chosen) ? chosen : '';
 
-  const events = db.activities.filter(a => a.date === pickedDay).map(a => ['Event', a.title, a.late, 'Whole team', isAdmin() ? [
+  const events = db.activities.filter(a => a.date === pickedDay).map(a => ['Event', a.title, time12(a.late), 'Whole team', isAdmin() ? [
     actionButton('Attendance', () => { $('#scheduleDialog').close(); openActivity(a.id, 'attendance'); }),
     actionButton('Edit', () => editSchedule('event', a)),
     actionButton('Delete', () => deleteActivity(a)),
   ] : []]);
-  const tasks = db.tasks.filter(t => t.date === pickedDay).map(t => [t.done ? 'Task (done)' : 'Task', t.title, t.time,
+  const tasks = db.tasks.filter(t => t.date === pickedDay).map(t => [t.done ? 'Task (done)' : 'Task', t.title, time12(t.time),
     db.members.find(p => p.key === t.personKey)?.name ?? 'Whole team', isAdmin() ? [
       actionButton(t.done ? 'Undo' : 'Done', () => { t.done = !t.done; save(); render(); }),
       actionButton('Edit', () => editSchedule('task', t)),
@@ -964,8 +971,7 @@ let onTimeSet = null;         // what to do with the time once "Set" is pressed
 // Shows "HH:MM" (24-hour) on the button as "9:00 am".
 function setTime(input, value) {
   input.value = value;
-  const [h, m] = value.split(':').map(Number);
-  input.nextElementSibling.textContent = value ? `${h % 12 || 12}:${pad(m)} ${h < 12 ? 'am' : 'pm'}` : 'Set time';
+  input.nextElementSibling.textContent = value ? time12(value) : 'Set time';
 }
 
 function buildWheel(selector, labels) {
@@ -1169,7 +1175,7 @@ function renderTaskList() {
   $('#viewTaskTitle').textContent = `Tasks - ${person.name}`;
   fillTable('#viewTaskRows', tasksOf(person.key).map(t => [
     t.title,
-    `${showDate(t.date)}${t.time ? ` ${t.time}` : ''}`,
+    `${showDate(t.date)}${t.time ? ` ${time12(t.time)}` : ''}`,
     t.priority ? priorityTag(t.priority) : '—',
     make('div', { className: 'task-note', textContent: t.description || '—' }),
     isAdmin() ? [
