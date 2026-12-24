@@ -416,3 +416,13 @@ html{scrollbar-gutter:stable}            /* stops pages shifting when a scrollba
 /* Login: the text button under the main button */
 .link-btn{background:none;border:0;padding:4px;font:inherit;font-size:.9rem;color:#1570ef;cursor:pointer;align-self:center}
 .link-btn:hover{text-decoration:underline}
+
+/* Sidebar always fits the screen height: spacing shrinks on shorter screens, so there is nothing to scroll */
+@media screen and (min-width:721px){
+  .sidebar{padding:clamp(8px,2.4vh,24px) 16px;gap:clamp(1px,.45vh,4px);scrollbar-width:none}
+  .sidebar::-webkit-scrollbar{display:none}
+  .sidebar button{height:clamp(28px,4.6vh,40px);padding-top:0;padding-bottom:0}
+  .sidebar .brand{height:auto;width:clamp(120px,21vh,180px)}
+  .sidebar .nav-group{padding:clamp(4px,2.4vh,24px) 16px clamp(2px,.8vh,8px)}
+  .sidebar #whoami{padding:0 16px;color:#93a0bd}
+}
