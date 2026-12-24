@@ -676,29 +676,66 @@ function download(name, text, type) {
   URL.revokeObjectURL(link.href);
 }
 
-$('#exportBtn').onclick = () => {
-  renderReport();
-  const { title, header, rows, date } = reportTable();
+// Saves one table as PDF, Word or Excel (CSV). Used by Report, Attendance and Masterlist.
+function exportTable(format, name, { title, header, rows }) {
   if (rows.length === 0) return toast('Nothing to export yet');
-  const format = $('#formatSelect').value;
-  const name = `attendance-${showDate(date)}`;
+  const heading = make('h2', { textContent: title });
+  const table = make('table', {},
+    make('thead', {}, make('tr', {}, ...header.map(text => make('th', { textContent: text })))),
+    make('tbody', {}, ...rows.map(row => make('tr', {}, ...row.map(value => make('td', { textContent: value }))))));
 
   if (format === 'pdf') {
-    // Opens the print window: choose "Save as PDF" there.
+    // Opens the print window with only this table: choose "Save as PDF" there.
+    const area = make('div', { id: 'printArea' }, heading, table);
     const oldTitle = document.title;
+    document.body.append(area);
+    document.body.classList.add('printing');
     document.title = name;          // becomes the suggested file name
     window.print();
     document.title = oldTitle;
+    document.body.classList.remove('printing');
+    area.remove();
   } else if (format === 'doc') {
-    const heading = Object.assign(document.createElement('h2'), { textContent: title });
-    const table = $('#reportRows').closest('table').outerHTML;
-    download(`${name}.doc`, `<html><head><meta charset="utf-8"><style>table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:6px;text-align:left}</style></head><body>${heading.outerHTML}${table}</body></html>`, 'application/msword');
+    download(`${name}.doc`, `<html><head><meta charset="utf-8"><style>table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:6px;text-align:left}</style></head><body>${heading.outerHTML}${table.outerHTML}</body></html>`, 'application/msword');
   } else {
     // A leading ' stops Excel from treating typed text as a formula.
     const safe = (v) => `"${String(v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
     download(`${name}.csv`, [[title], header, ...rows].map(row => row.map(safe).join(',')).join('\r\n'), 'text/csv');
   }
+}
+
+$('#exportBtn').onclick = () => {
+  renderReport();
+  const sheet = reportTable();
+  exportTable($('#formatSelect').value, `attendance-${showDate(sheet.date)}`, sheet);
 };
+
+// What the Attendance tab is showing now, with its search, status and sort choices.
+function attendanceTable() {
+  const term = searchTerm();
+  if (term) {
+    const rows = filterAttendance(historyList(term)).map(({ person, activity, rec }) =>
+      [person.idNo, person.name, activity.title, showDate(activity.date), rec?.timeIn ?? '', statusOf(rec, activity)]);
+    return { title: `Attendance history - search: ${$('#search').value.trim()}`, header: ['ID', 'Name', 'Activity', 'Date', 'Time', 'Status'], rows, date: dateKey() };
+  }
+  const activity = currentActivity();
+  const rows = activity ? filterAttendance(attendanceList()).map(({ person, rec }) =>
+    [person.idNo, person.name, rec?.timeIn ?? '', statusOf(rec, activity)]) : [];
+  return { title: activity ? `${activity.title} (${showDate(activity.date)})` : '', header: ['ID', 'Name', 'Time', 'Status'], rows, date: activity?.date ?? dateKey() };
+}
+
+function membersTable() {
+  const rows = filterMembers([...db.members]).map(p =>
+    [p.idNo, p.name, p.email ?? '', p.duty ?? '', (p.telegram ?? '').replace(/^@/, ''), p.active ? 'Active' : 'Inactive']);
+  return { title: 'Masterlist', header: ['School ID', 'Name', 'Email', 'Church duty', 'Telegram', 'Status'], rows };
+}
+
+// The same "file type" dropdown and Export button as the Report tab.
+function exportButtons(onExport) {
+  const format = make('select', { className: 'format', ariaLabel: 'File type' },
+    ...[...$('#formatSelect').options].map(option => new Option(option.text, option.value)));
+  return [format, make('button', { type: 'button', className: 'btn export', textContent: 'Export', onclick: () => onExport(format.value) })];
+}
 
 // ============ 9. AVAILABILITY HEATMAP ============
 // db.availability looks like { '2026-12-23': { personKey: true or false } }
@@ -1328,7 +1365,7 @@ const SORT_ICONS = {
 
 // Builds one row above "before": start items, search, show, sort icons, end items.
 function filterBar(before, { start = [], search, show, sort, end = [] }, onChange) {
-  const oldRows = [...start, ...end].map(el => el.parentElement);
+  const oldRows = [...start, ...end].map(el => el.parentElement).filter(Boolean);   // new buttons have no row yet
   const bar = make('div', { className: 'row filters no-print' }, ...start);
 
   let searchBox;
@@ -1369,13 +1406,15 @@ const activityFilters = filterBar($('#activityRows').closest('.card'), {
 }, () => renderActivities());
 
 const attendanceFilters = filterBar($('#counts'), {
-  start: [$('#activitySelect'), $('.search-suggest')], end: [$('#manualAdd')],
+  start: [$('#activitySelect'), $('.search-suggest')],
+  end: [...exportButtons(format => { const sheet = attendanceTable(); exportTable(format, `attendance-${showDate(sheet.date)}`, sheet); }), $('#manualAdd')],
   show: [['all', 'All statuses'], ['present', 'Present'], ['ontime', 'On time'], ['late', 'Late'], ['absent', 'Absent']],
   sort: [['default', 'Default order'], ...NAME_SORT, ['newest', 'Newest date'], ['oldest', 'Oldest date'], ['early', 'Earliest time'], ['latest', 'Latest time']],
 }, () => renderAttendance());
 
 const memberFilters = filterBar($('#membersTable'), {
-  search: 'Search name, ID, email or duty', end: [$('#addPerson')],
+  search: 'Search name, ID, email or duty',
+  end: [...exportButtons(format => exportTable(format, `masterlist-${showDate(dateKey())}`, membersTable())), $('#addPerson')],
   show: [['all', 'All members'], ['active', 'Active'], ['inactive', 'Inactive']],
   sort: [...NAME_SORT, ['id', 'School ID'], ['newest', 'Newest added'], ['oldest', 'Oldest added']],
 }, () => renderMembers());

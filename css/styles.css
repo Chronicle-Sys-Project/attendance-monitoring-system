@@ -360,3 +360,23 @@ dialog.sheet#timeDialog{width:min(340px,94%)}
 .equipment-card .description{font-size:.85rem;line-height:1.4}
 .equipment-card .tag.quantity{align-self:flex-start;margin:auto 16px 4px;padding:4px 12px;font-weight:600}
 .tag.out{background:#fef3f2;color:#b42318}
+
+/* Export on Attendance and Masterlist, and the printed sheet */
+.filters > select.format{width:84px}
+#attendance .filters > #activitySelect{flex:1 1 130px;min-width:0;max-width:215px;width:auto}
+#attendance .filters .search-suggest{flex:1 1 110px;min-width:0}
+#attendance .filters > select:not(#activitySelect):not(.format){width:140px}
+@media screen and (max-width:1450px){
+  .filters .sort-icon{width:26px}
+  .filters .sort-label{display:none}
+  .filters > .btn{padding:0 12px}
+}
+@media screen and (max-width:600px){#attendance .filters > #activitySelect{max-width:none;flex:1 1 100%}}
+#printArea{display:none}
+@media print{
+  body.printing > *:not(#printArea){display:none!important}
+  body.printing #printArea{display:block}
+  #printArea h2{margin-bottom:12px}
+  #printArea table{width:100%;border-collapse:collapse}
+  #printArea th,#printArea td{border:1px solid #999;padding:6px 8px;text-align:left;white-space:normal;overflow-wrap:anywhere}
+}
