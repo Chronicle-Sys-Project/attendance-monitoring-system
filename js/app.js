@@ -152,7 +152,7 @@ function setMode(signup) {
   $('#passwordRule').hidden = !signup;      // the rule only matters when choosing a password
   $('#password').autocomplete = signup ? 'new-password' : 'current-password';
   $('#loginHint').textContent = signup ? 'Register, then a leader approves your account.' : 'Log in to continue.';
-  $('#loginBtn').textContent = signup ? 'Register my account' : 'Log in to attendance';
+  $('#loginBtn').textContent = signup ? 'Register my account' : 'Log In';
   $('#switchMode').textContent = signup ? 'Already registered? Log in' : 'New here? Register';
   Object.keys(RULES).forEach(key => { showError(`${key}Error`, ''); $(`#${key}`).ariaInvalid = 'false'; });
   showError('formError', '');
