@@ -207,7 +207,7 @@ function openActivity(id, page) {
 
 function renderActivities() {
   const newestFirst = [...db.activities].sort((a, b) => b.date.localeCompare(a.date));
-  fillTable('#activityRows', newestFirst.map(a => {
+  fillTable('#activityRows', filterActivities([...db.activities]).map(a => {
     const { present, late, absent } = countsOf(a);
     const buttons = [actionButton('Open', () => openActivity(a.id, 'attendance'))];
     if (isAdmin()) buttons.push(actionButton('Delete', () => deleteActivity(a)));
@@ -422,7 +422,7 @@ function renderHistory(term) {
   const late = rows.filter(row => row.rec?.late).length;
   const present = rows.filter(row => row.rec).length;
   $('#counts').textContent = `All activities — Present: ${present}   Late: ${late}   Absent: ${rows.length - present}`;
-  fillTable('#attendanceRows', rows.map(({ person, activity, rec }) => {
+  fillTable('#attendanceRows', filterAttendance(rows).map(({ person, activity, rec }) => {
     const buttons = [];
     if (isAdmin() && activity.date === dateKey()) buttons.push(actionButton('Record time', () => { useActivity(activity.id); toast(record(person).text); render(); }));
     if (isAdmin() && activity.date <= dateKey()) {
@@ -443,7 +443,7 @@ function renderAttendance() {
     const { present, late, absent } = countsOf(activity);
     $('#counts').textContent = `Present: ${present}   Late: ${late}   Absent: ${absent}`;
   } else $('#counts').textContent = 'Choose an activity to see its attendance.';
-  fillTable('#attendanceRows', attendanceList().map(({ person, rec }) => {
+  fillTable('#attendanceRows', filterAttendance(attendanceList()).map(({ person, rec }) => {
     const buttons = [];
     if (isAdmin() && activity.date === dateKey()) buttons.push(actionButton('Record time', () => { toast(record(person).text); render(); }));
     if (isAdmin() && activity.date <= dateKey()) buttons.push(editButton(person));   // not for future activities
@@ -500,7 +500,7 @@ $('#search').onkeydown = (event) => {
 
 // ============ 7. MASTERLIST ============
 function renderMembers() {
-  fillTable('#membersRows', db.members.map(p => [
+  fillTable('#membersRows', filterMembers([...db.members]).map(p => [
     avatar(p), p.idNo, p.name, p.email ?? '', p.duty ?? '', p.telegram ? `@${p.telegram}` : '', p.active ? 'Active' : 'Inactive',
     isAdmin() ? [
       actionButton('Edit', () => openPersonDialog(p)),
@@ -650,7 +650,7 @@ function reportData() {
 
 // The same title, columns and rows are used on screen and in every file type.
 function reportTable() {
-  const data = reportData();
+  const data = filterReport(reportData());
   const one = data[0]?.one ?? db.activities.find(a => a.id === $('#reportSelect').value);
   const title = [currentUser?.team, one ? `${one.title} (${showDate(one.date)})` : 'All activities'].filter(Boolean).join(' - ');
   const header = one ? ['ID', 'Name', 'Time', 'Status'] : ['ID', 'Name', 'Present', 'Late', 'Absent'];
@@ -1070,8 +1070,32 @@ function openEventDetails(activity) {
   editSchedule('event', activity);
 }
 
+// How each "Sort by" choice compares two events.
+const assignedCount = (activity) => db.duties[activity.id]?.length ?? 0;
+const DUTY_SORTS = {
+  newest: (a, b) => b.date.localeCompare(a.date),
+  oldest: (a, b) => a.date.localeCompare(b.date),
+  az: (a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }),
+  za: (a, b) => b.title.localeCompare(a.title, undefined, { numeric: true }),
+  most: (a, b) => assignedCount(b) - assignedCount(a) || b.date.localeCompare(a.date),
+  fewest: (a, b) => assignedCount(a) - assignedCount(b) || b.date.localeCompare(a.date),
+};
+
+// The events to list, after the search box, "Show" and "Sort by".
+function filteredEvents() {
+  const term = $('#dutySearch').value.trim().toLowerCase();
+  const show = $('#dutyShow').value;
+  const today = dateKey();
+  return db.activities
+    .filter(a => a.title.toLowerCase().includes(term))
+    .filter(a => show === 'all' || (show === 'upcoming' ? a.date >= today : a.date < today))
+    .sort(DUTY_SORTS[$('#dutySort').value]);
+}
+$('#dutySearch').oninput = () => renderDuty();
+$('#dutyShow').onchange = $('#dutySort').onchange = () => renderDuty();
+
 function renderDuty() {
-  const events = [...db.activities].sort((a, b) => b.date.localeCompare(a.date));
+  const events = filteredEvents();
   const cards = events.map(activity => {
     const duties = db.duties[activity.id] ?? [];
     const open = activity.id === openDutyId;
@@ -1092,7 +1116,7 @@ function renderDuty() {
     return card;
   });
   $('#dutyList').replaceChildren(...(cards.length ? cards
-    : [make('p', { className: 'muted', textContent: 'No events yet. Create one in Schedule.' })]));
+    : [make('p', { className: 'muted', textContent: db.activities.length ? 'No events match these filters.' : 'No events yet. Create one in Schedule.' })]));
 }
 
 // ============ 13. TASKS ============
@@ -1205,8 +1229,9 @@ function equipmentCard(item) {
 }
 
 function renderEquipment() {
-  $('#equipmentCards').replaceChildren(...(db.equipment.length ? db.equipment.map(equipmentCard)
-    : [make('p', { className: 'muted', textContent: 'No equipment yet' })]));
+  const items = filterEquipment([...db.equipment]);
+  $('#equipmentCards').replaceChildren(...(items.length ? items.map(equipmentCard)
+    : [make('p', { className: 'muted', textContent: db.equipment.length ? 'No equipment matches these filters.' : 'No equipment yet' })]));
 }
 
 let equipmentPhoto = '';       // the picture currently shown in the popup
@@ -1283,6 +1308,134 @@ function markSwatch() {
   custom.style.background = other ? color : '';
 }
 $('#scheduleForm').elements.color.oninput = markSwatch;
+
+// ============ SEARCH, SHOW AND SORT BARS ============
+// Builds one bar above "before". The returned functions read what is chosen.
+function filterBar(before, { search, show, sort }, onChange) {
+  const parts = {};
+  const bar = make('div', { className: 'row filters no-print' });
+  if (search) {
+    parts.search = make('input', { type: 'search', placeholder: search, oninput: onChange });
+    bar.append(make('label', {}, 'Search', parts.search));
+  }
+  for (const [key, label, options] of [['show', 'Show', show], ['sort', 'Sort by', sort]]) {
+    parts[key] = make('select', { onchange: onChange }, ...options.map(([value, text]) => new Option(text, value)));
+    bar.append(make('label', {}, label, parts[key]));
+  }
+  before.before(bar);
+  return {
+    term: () => parts.search?.value.trim().toLowerCase() ?? '',
+    show: () => parts.show.value,
+    sort: () => parts.sort.value,
+  };
+}
+
+const byText = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true });
+const DATE_SHOW = [['all', 'All events'], ['upcoming', 'Upcoming'], ['past', 'Past']];
+const NAME_SORT = [['az', 'Name (A to Z)'], ['za', 'Name (Z to A)']];
+
+const activityFilters = filterBar($('#activityRows').closest('.card'), {
+  search: 'Search activity name', show: DATE_SHOW,
+  sort: [['newest', 'Newest first'], ['oldest', 'Oldest first'], ...NAME_SORT],
+}, () => renderActivities());
+
+const attendanceFilters = filterBar($('#counts'), {
+  show: [['all', 'All statuses'], ['present', 'Present'], ['ontime', 'On time'], ['late', 'Late'], ['absent', 'Absent']],
+  sort: [['default', 'Default order'], ...NAME_SORT, ['newest', 'Newest date'], ['oldest', 'Oldest date'], ['early', 'Earliest time'], ['latest', 'Latest time']],
+}, () => renderAttendance());
+
+const memberFilters = filterBar($('#membersTable'), {
+  search: 'Search name, ID, email or duty',
+  show: [['all', 'All members'], ['active', 'Active'], ['inactive', 'Inactive']],
+  sort: [...NAME_SORT, ['id', 'School ID'], ['newest', 'Newest added'], ['oldest', 'Oldest added']],
+}, () => renderMembers());
+
+const equipmentFilters = filterBar($('#equipmentCards'), {
+  search: 'Search equipment',
+  show: [['all', 'All equipment'], ['in', 'In stock'], ['out', 'Out of stock']],
+  sort: [...NAME_SORT, ['most', 'Most quantity'], ['fewest', 'Fewest quantity'], ['newest', 'Newest added'], ['oldest', 'Oldest added']],
+}, () => renderEquipment());
+
+const reportFilters = filterBar($('#reportTitle'), {
+  search: 'Search name or ID',
+  show: [['all', 'Everyone'], ['present', 'Has present'], ['late', 'Has late'], ['absent', 'Has absent']],
+  sort: [...NAME_SORT, ['id', 'School ID'], ['present', 'Most present'], ['late', 'Most late'], ['absent', 'Most absent']],
+}, () => renderReport());
+
+// Each function takes the full list and returns what should be on screen.
+function filterActivities(list) {
+  const term = activityFilters.term(), show = activityFilters.show(), today = dateKey();
+  return list.filter(a => a.title.toLowerCase().includes(term))
+    .filter(a => show === 'all' || (show === 'upcoming' ? a.date >= today : a.date < today))
+    .sort({
+      newest: (a, b) => b.date.localeCompare(a.date),
+      oldest: (a, b) => a.date.localeCompare(b.date),
+      az: (a, b) => byText(a.title, b.title),
+      za: (a, b) => byText(b.title, a.title),
+    }[activityFilters.sort()]);
+}
+
+function filterAttendance(rows) {
+  const show = attendanceFilters.show(), sort = attendanceFilters.sort();
+  const kept = rows.filter(({ rec, activity }) => {
+    if (show === 'all') return true;
+    if (show === 'present') return Boolean(rec);
+    return statusOf(rec, activity) === { ontime: 'On time', late: 'Late', absent: 'Absent' }[show];
+  });
+  const time = (row, empty) => row.rec?.timeIn || empty;     // people with no time go last
+  const compare = {
+    az: (a, b) => byText(a.person.name, b.person.name),
+    za: (a, b) => byText(b.person.name, a.person.name),
+    newest: (a, b) => b.activity.date.localeCompare(a.activity.date),
+    oldest: (a, b) => a.activity.date.localeCompare(b.activity.date),
+    early: (a, b) => time(a, '99').localeCompare(time(b, '99')),
+    latest: (a, b) => time(b, '').localeCompare(time(a, '')),
+  }[sort];
+  return compare ? kept.sort(compare) : kept;
+}
+
+function filterMembers(list) {
+  const term = memberFilters.term(), show = memberFilters.show(), sort = memberFilters.sort();
+  const kept = list.filter(p => `${p.name} ${p.idNo} ${p.email ?? ''} ${p.duty ?? ''} ${p.telegram ?? ''}`.toLowerCase().includes(term))
+    .filter(p => show === 'all' || p.active === (show === 'active'));
+  if (sort === 'oldest') return kept;
+  if (sort === 'newest') return kept.reverse();
+  return kept.sort({
+    az: (a, b) => byText(a.name, b.name),
+    za: (a, b) => byText(b.name, a.name),
+    id: (a, b) => byText(a.idNo, b.idNo),
+  }[sort]);
+}
+
+function filterEquipment(list) {
+  const term = equipmentFilters.term(), show = equipmentFilters.show(), sort = equipmentFilters.sort();
+  const kept = list.filter(x => `${x.name} ${x.description}`.toLowerCase().includes(term))
+    .filter(x => show === 'all' || (Number(x.quantity) > 0) === (show === 'in'));
+  if (sort === 'oldest') return kept;
+  if (sort === 'newest') return kept.reverse();
+  return kept.sort({
+    az: (a, b) => byText(a.name, b.name),
+    za: (a, b) => byText(b.name, a.name),
+    most: (a, b) => b.quantity - a.quantity,
+    fewest: (a, b) => a.quantity - b.quantity,
+  }[sort]);
+}
+
+// Used by the screen and by every export, so a file matches what you see.
+function filterReport(data) {
+  const term = reportFilters.term(), show = reportFilters.show(), sort = reportFilters.sort();
+  const name = (a, b) => byText(a.person.name, b.person.name);
+  return data.filter(row => matchesSearch(row.person, term))
+    .filter(row => show === 'all' || row[show] > 0)
+    .sort({
+      az: name,
+      za: (a, b) => name(b, a),
+      id: (a, b) => byText(a.person.idNo, b.person.idNo),
+      present: (a, b) => b.present - a.present || name(a, b),
+      late: (a, b) => b.late - a.late || name(a, b),
+      absent: (a, b) => b.absent - a.absent || name(a, b),
+    }[sort]);
+}
 
 if (REQUIRE_LOGIN) showLogin();
 else {
