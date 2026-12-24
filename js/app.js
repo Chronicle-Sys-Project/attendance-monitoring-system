@@ -111,7 +111,20 @@ function telegramButton(person) {
 // ============ 3. LOGIN ============
 let signingUp = false;        // false = "Log in" form, true = "Create account" form
 
+// Eye button: shows or hides what was typed in the password box.
+const EYE = '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>';
+function showPassword(show) {
+  $('#password').type = show ? 'text' : 'password';
+  const button = $('#togglePassword');
+  // Open eye = click to see it. Crossed-out eye = click to hide it.
+  button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${EYE}${show ? '<path d="M4 4l16 16"/>' : ''}</svg>`;
+  button.title = show ? 'Hide password' : 'Show password';
+  button.ariaLabel = button.title;
+}
+$('#togglePassword').onclick = () => showPassword($('#password').type === 'password');
+
 function setMode(signup) {
+  showPassword(false);        // always start hidden
   signingUp = signup;
   $('#nameField').hidden = !signup;
   $('#loginForm').elements.name.required = signup;

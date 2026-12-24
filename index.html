@@ -15,7 +15,12 @@
       <p id="loginHint" class="muted"></p>
       <label id="nameField" hidden>Your name <input name="name" autocomplete="name"></label>
       <label>Email <input name="email" type="email" required autocomplete="username"></label>
-      <label>Password <input name="password" type="password" required minlength="6" autocomplete="current-password"></label>
+      <label>Password
+        <span class="password-box">
+          <input id="password" name="password" type="password" required minlength="6" autocomplete="current-password" aria-label="Password">
+          <button type="button" id="togglePassword" class="eye"></button>
+        </span>
+      </label>
       <button id="loginBtn" class="btn primary">Log in</button>
       <button type="button" id="switchMode" class="link-btn">Create an account</button>
     </form>
