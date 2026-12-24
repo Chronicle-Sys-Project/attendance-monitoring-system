@@ -343,3 +343,11 @@ dialog.sheet#timeDialog{width:min(340px,94%)}
 .sidebar button.active,.sidebar button.active:hover{background:#fff;color:#24324f}
 .sidebar .nav-group{color:#93a0bd}
 .brand{filter:brightness(0) invert(1)}      /* turns every part of the logo white */
+
+/* Date and "assigned" tags on a Duties card */
+.event-head{align-items:center}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{padding:4px 12px;border-radius:20px;font-size:.8rem;font-weight:600;white-space:nowrap}
+.tag.date{background:#eff6ff;color:#175cd3}
+.tag.filled{background:#ecfdf3;color:#067647}
+.tag.empty{background:#f2f4f7;color:#475467}

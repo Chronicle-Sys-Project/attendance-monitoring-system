@@ -34,8 +34,8 @@ const pad = (n) => String(n).padStart(2, '0');
 const dateKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 // Dates are saved as YYYY-MM-DD (so they sort correctly) and shown as MM-DD-YYYY.
 const showDate = (key) => { const [year, month, day] = key.split('-'); return `${month}-${day}-${year}`; };
-// Same, with the weekday in front: "Tue 12-01-2026".
-const showDay = (key) => `${new Date(`${key}T00:00`).toLocaleDateString('en-US', { weekday: 'short' })} ${showDate(key)}`;
+// Same, with the weekday in front: "Tuesday 12-01-2026".
+const showDay = (key) => `${new Date(`${key}T00:00`).toLocaleDateString('en-US', { weekday: 'long' })} ${showDate(key)}`;
 const clock = (d = new Date()) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const isAdmin = () => currentUser?.role === 'admin';
 const findRecord = (personKey, id) => db.records.find(r => r.personKey === personKey && r.activityId === id);
@@ -1054,14 +1054,14 @@ function sheetDetails(activity) {
 
 // The dropdown and button for adding a member to one event.
 function addMemberRow(activity, duties) {
-  const free = activeMembers().filter(p => !duties.some(d => d.personKey === p.key));
+  // Leaves out people already added, and people marked "Not available" on that day.
+  const free = activeMembers().filter(p => !duties.some(d => d.personKey === p.key) && answerOf(activity.date, p.key) !== false);
   const select = make('select', { ariaLabel: 'Member to add' }, new Option('Choose a member', ''),
     ...free.map(p => {
-      const answer = answerOf(activity.date, p.key);
-      return new Option(`${p.name}${answer === true ? ' (available)' : answer === false ? ' (not available)' : ''}`, p.key);
+      return new Option(`${p.name}${answerOf(activity.date, p.key) === true ? ' (available)' : ''}`, p.key);
     }));
   const button = actionButton('Add member', () => {
-    if (!select.value) return toast(free.length ? 'Choose a member first' : 'Add members in the Masterlist tab first');
+    if (!select.value) return toast(free.length ? 'Choose a member first' : activeMembers().length ? 'No one else is available for this event' : 'Add members in the Masterlist tab first');
     (db.duties[activity.id] ??= []).push({ personKey: select.value, role: '' });
     save();
     renderDuty();
@@ -1107,7 +1107,9 @@ function renderDuty() {
     const head = make('button', { className: 'event-head', ariaExpanded: String(open),
       onclick: () => { openDutyId = open ? '' : activity.id; renderDuty(); } },
       make('b', { textContent: activity.title }),
-      make('span', { className: 'muted', textContent: `${showDay(activity.date)} - ${duties.length} assigned` }));
+      make('span', { className: 'tags' },
+        make('span', { className: 'tag date', textContent: showDay(activity.date) }),
+        make('span', { className: `tag ${duties.length ? 'filled' : 'empty'}`, textContent: `${duties.length} assigned` })));
     const top = make('div', { className: 'event-top' }, head);
     if (isAdmin()) top.append(make('button', { type: 'button', className: 'btn edit-event', textContent: 'Edit details',
       onclick: () => openEventDetails(activity) }));
