@@ -111,18 +111,23 @@ function telegramButton(person) {
 // ============ 3. LOGIN ============
 let signingUp = false;        // false = "Log in" form, true = "Create account" form
 
-// Checkbox: shows or hides what was typed in the password box.
+// Eye button: shows or hides what was typed in the password box.
 function showPassword(show) {
+  const button = $('#togglePassword');
+  const label = show ? 'Hide password' : 'Show password';
   $('#password').type = show ? 'text' : 'password';
-  $('#showPassword').checked = show;
+  button.ariaPressed = String(show);
+  button.ariaLabel = button.title = label;
 }
-$('#showPassword').onchange = (event) => showPassword(event.target.checked);
+$('#togglePassword').onmousedown = (event) => event.preventDefault();      // the cursor stays in the box
+$('#togglePassword').onclick = () => showPassword($('#password').type === 'password');
 
 // Shrinks the login card only when the window is too short for it, so the page never scrolls.
 function fitLogin() {
   const card = $('#loginForm');
   card.style.zoom = 1;                                  // measure it at normal size first
-  const room = window.innerHeight - 20;                 // leaves a little space above and below
+  const art = parseFloat(getComputedStyle($('#login'), '::after').height) || 0;   // the building picture
+  const room = window.innerHeight - art - 20;           // leaves a little space above and below
   if (card.offsetHeight > room) card.style.zoom = Math.max(room / card.offsetHeight, 0.6);
 }
 window.addEventListener('resize', fitLogin);

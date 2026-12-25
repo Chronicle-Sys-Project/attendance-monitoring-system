@@ -22,11 +22,16 @@
       </label>
       <small id="emailError" class="field-error" role="alert" hidden></small>
       <label><span id="passwordLabel">Password</span>
-        <input id="password" name="password" type="password" autocomplete="current-password" aria-labelledby="passwordLabel" aria-describedby="passwordError">
+        <span class="pw">
+          <input id="password" name="password" type="password" autocomplete="current-password" aria-labelledby="passwordLabel" aria-describedby="passwordError">
+          <button type="button" id="togglePassword" class="eye" aria-label="Show password" aria-pressed="false" title="Show password">
+            <svg class="eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+            <svg class="eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 4l16 16"/></svg>
+          </button>
+        </span>
       </label>
       <small id="passwordError" class="field-error" role="alert" hidden></small>
       <small id="passwordRule" class="muted" hidden>Use at least 6 characters.</small>
-      <label class="show-pass"><input type="checkbox" id="showPassword"> Show password</label>
       <p id="formError" class="field-error" role="alert" hidden></p>
       <button id="loginBtn" class="btn primary">Log In</button>
       <button type="button" id="switchMode" class="link-btn">New here? Register</button>

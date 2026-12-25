@@ -430,9 +430,16 @@ html{scrollbar-gutter:stable}            /* stops pages shifting when a scrollba
 /* Login card: title and message are centered (the input labels stay on the left) */
 .login-card h1,.login-card > p{text-align:center}
 .login-card h1{font-size:1.5rem;line-height:1.3}
-/* ===== Show password checkbox ===== */
-.login-card .show-pass{display:flex;flex-direction:row;align-items:center;gap:8px;cursor:pointer}
-.show-pass input{width:16px;height:16px;margin:0;accent-color:var(--primary)}
+/* ===== Eye button inside the password box ===== */
+.login-card .pw{position:relative;display:block}
+.login-card .pw input{width:100%;box-sizing:border-box;padding-right:48px}
+.login-card .pw input::-ms-reveal{display:none}          /* Edge has its own eye: hide it */
+.eye{position:absolute;right:4px;top:calc(50% + 2px);transform:translateY(-50%);width:38px;height:38px;display:grid;place-items:center;
+  background:none;border:0;padding:0;color:var(--muted);cursor:pointer}
+.eye:hover{color:var(--primary)}
+.eye svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.eye .eye-off,.eye[aria-pressed="true"] .eye-open{display:none}
+.eye[aria-pressed="true"] .eye-off{display:block}
 
 /* ===== Login field messages ===== */
 .login-card [hidden]{display:none}
@@ -455,8 +462,9 @@ html:has(#login:not([hidden])){scrollbar-gutter:auto}
 /* The card puts 20px between items; pull each message back up so it sits 4px under its box. */
 .login-card small.field-error,.login-card #passwordRule{margin-top:-16px}
 
-/* ===== Login background: one wide campus drawing along the bottom ===== */
-/* written as: url position / size repeat, then the white behind it */
-.login{background:url('../assets/neu-login.svg') center bottom / 100% auto no-repeat, #fff}
-@media (min-width:901px){.login{justify-items:start;padding-left:6vw}}   /* desktop: card on the left */
-@media (max-width:900px){.login{background-position:73% bottom;background-size:auto 30dvh}}   /* phones */
+/* ===== Login layout: navy screen, box in the middle, white campus building at the bottom ===== */
+.login{--art:min(11dvh,20vw);--art-gap:24px;background:linear-gradient(180deg,#111a2e,#24324f);display:flex;flex-direction:column;align-items:center;padding:8px 8px 0}
+.login .login-card{margin:auto 0;border:0;box-shadow:0 24px 60px #0006}
+.login::after{content:'';flex:none;box-sizing:border-box;width:100%;height:calc(var(--art) + var(--art-gap));padding-bottom:var(--art-gap);
+  background:url('../assets/neu-building.png') center / contain no-repeat content-box}
+@media (max-height:800px){.login .login-card{padding:26px 36px;gap:14px}.login-card small.field-error,.login-card #passwordRule{margin-top:-10px}}
