@@ -475,3 +475,6 @@ html:has(#login:not([hidden])){scrollbar-gutter:auto}
 .login-title img{width:190px;height:auto}
 .login-title span{font-size:1.1rem;font-weight:800;text-transform:uppercase;letter-spacing:.4em;margin-right:-.4em}
 @media (max-height:800px){.login-title img{width:160px}.login-title span{font-size:.95rem;letter-spacing:.38em;margin-right:-.38em}}
+
+/* Typed text in boxes is normal weight (the label above stays bold) */
+input,select,textarea,.time-btn{font-weight:400}
