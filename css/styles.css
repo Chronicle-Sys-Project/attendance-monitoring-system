@@ -457,6 +457,6 @@ html:has(#login:not([hidden])){scrollbar-gutter:auto}
 
 /* ===== Login background: one wide campus drawing along the bottom ===== */
 /* written as: url position / size repeat, then the white behind it */
-.login{background:url('../assets/neu-login.svg') center bottom / 100% auto no-repeat, #fff}
+.login{background:url('../assets/neu-login.jpg') center bottom / 100% auto no-repeat, #fff}
 @media (min-width:901px){.login{justify-items:start;padding-left:6vw}}   /* desktop: card on the left */
 @media (max-width:900px){.login{background-position:73% bottom;background-size:auto 30dvh}}   /* phones */
