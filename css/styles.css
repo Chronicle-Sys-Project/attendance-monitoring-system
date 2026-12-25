@@ -463,8 +463,15 @@ html:has(#login:not([hidden])){scrollbar-gutter:auto}
 .login-card small.field-error,.login-card #passwordRule{margin-top:-16px}
 
 /* ===== Login layout: navy screen, box in the middle, white campus building at the bottom ===== */
-.login{--art:min(11dvh,20vw);--art-gap:24px;background:linear-gradient(180deg,#111a2e,#24324f);display:flex;flex-direction:column;align-items:center;padding:8px 8px 0}
+.login{--art:92px;background:linear-gradient(180deg,#111a2e,#24324f);display:flex;flex-direction:column;align-items:center;padding:8px 8px 0}
 .login .login-card{margin:auto 0;border:0;box-shadow:0 24px 60px #0006}
-.login::after{content:'';flex:none;box-sizing:border-box;width:100%;height:calc(var(--art) + var(--art-gap));padding-bottom:var(--art-gap);
-  background:url('../assets/neu-building.png') center / contain no-repeat content-box}
+/* Footer mark: small building with the copyright line under it */
+.login::after{content:'\00A9  2026 AEVM \00B7  New Era University';flex:none;box-sizing:border-box;width:100%;height:var(--art);padding:54px 8px 0;
+  background:url('../assets/neu-building.png') center top / auto 46px no-repeat;text-align:center;font-size:12px;line-height:18px;letter-spacing:.4px;color:#aab4cc}
 @media (max-height:800px){.login .login-card{padding:26px 36px;gap:14px}.login-card small.field-error,.login-card #passwordRule{margin-top:-10px}}
+
+/* Login title: navy AEVM logo with "MONITORING" under it, both the same width */
+.login-card h1.login-title{display:flex;flex-direction:column;align-items:center;gap:6px;margin:0;color:var(--primary);line-height:1}
+.login-title img{width:190px;height:auto}
+.login-title span{font-size:1.1rem;font-weight:800;text-transform:uppercase;letter-spacing:.4em;margin-right:-.4em}
+@media (max-height:800px){.login-title img{width:160px}.login-title span{font-size:.95rem;letter-spacing:.38em;margin-right:-.38em}}
